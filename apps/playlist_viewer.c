@@ -493,6 +493,7 @@ static void format_name(char* dest, const char* src, size_t bufsz)
         case PLAYLIST_VIEWER_ENTRY_SHOW_FILE_NAME:
         /* If loading from tags failed, only display the file name */
         case PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE_AND_ALBUM:
+        case PLAYLIST_VIEWER_ENTRY_SHOW_ID3_SHORT_ARTIST_ALBUM_AND_TITLE:
         case PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE:
         default:
         {
@@ -522,7 +523,9 @@ static void format_line(struct playlist_entry* track, char* str,
         (global_settings.playlist_viewer_track_display ==
             PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE_AND_ALBUM ||
         global_settings.playlist_viewer_track_display ==
-            PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE
+            PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE ||
+        global_settings.playlist_viewer_track_display ==
+            PLAYLIST_VIEWER_ENTRY_SHOW_ID3_SHORT_ARTIST_ALBUM_AND_TITLE
     ))
     {
         track->attr |= PLAYLIST_ATTR_RETRIEVE_ID3_ATTEMPTED;
@@ -537,10 +540,131 @@ static void format_line(struct playlist_entry* track, char* str,
             }
             struct mp3entry * pid3 = viewer.id3;
             id3viewc[0] = '\0';
-            if (global_settings.playlist_viewer_track_display ==
+            if (global_settings.playlist_viewer_track_display == 
+                PLAYLIST_VIEWER_ENTRY_SHOW_ID3_SHORT_ARTIST_ALBUM_AND_TITLE)
+            {
+              /* Artist[:9]/Album[:9]/Title */
+              if (pid3->title && pid3->title[0] != '\0'){
+                  char* cur_str = id3viewc;
+                  int albumartist_len = strlen(pid3->albumartist);
+                  int artist_len = strlen(pid3->artist);
+                  int album_len = strlen(pid3->album);
+                  int rem_space = MAX_PATH;
+                  if (albumartist_len > 0 && pid3->albumartist[0] != ' ' && albumartist_len <= artist_len){
+                    for (int i = 0; (i < albumartist_len && i < 10) && rem_space > 0; i++)
+                    {
+                        cur_str[0] = pid3->albumartist[i];
+                        cur_str++;
+                        rem_space--;
+                    }
+                    if (albumartist_len > 10){
+                      cur_str[0] = (char) '~';
+                      cur_str++;
+                      rem_space--;
+                    }
+                  }else{
+                    for (int i = 0; (i < artist_len && i < 10) && rem_space > 0; i++)
+                    {
+                        cur_str[0] = pid3->artist[i];
+                        cur_str++;
+                        rem_space--;
+                    }
+                    if (artist_len > 10){
+                      cur_str[0] = (char) '~';
+                      cur_str++;
+                      rem_space--;
+                    }
+                  }
+
+                  if (rem_space > 10 && album_len > 0){
+                      cur_str[0] = (char) '/';
+                      cur_str += 1;
+                      rem_space -= 1;
+
+                      for (int i = 0; (i < album_len && i < 10) && rem_space > 0; i++){
+                        cur_str[0] = pid3->album[i];
+                        cur_str++;
+                        rem_space--;
+                      }
+                      if (album_len > 10){
+                        cur_str[0] = (char) '~'; //'…';
+                        cur_str++;
+                        rem_space--;
+
+                      }
+                  }
+
+                  if (rem_space > 10){
+                      cur_str[0] = (char) '/';
+                      cur_str += 1;
+                      rem_space -= 1;
+                      cur_str = strmemccpy(cur_str, (pid3->title &&
+                                           pid3->title[0] != '\0') ? pid3->title :
+                                           (char*) str(LANG_TAGNAVI_UNTAGGED),
+                                           rem_space);
+                  }
+
+                  if (cur_str)
+                      track->attr |= PLAYLIST_ATTR_RETRIEVE_ID3_SUCCEEDED;
+
+              }
+
+            }else if (global_settings.playlist_viewer_track_display ==
                 PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE_AND_ALBUM)
             {
+
+                /* Artist + Album + Title */
+                if (pid3->title && pid3->title[0] != '\0'){
+                  char* cur_str = id3viewc;
+                  int albumartist_len = strlen(pid3->albumartist);
+                  int artist_len = strlen(pid3->artist);
+                  int album_len = strlen(pid3->album);
+                  //int title_len = strlen(pid3->title);
+                  int rem_space = MAX_PATH;
+                  if (albumartist_len > 0 && pid3->albumartist[0] != ' ' && albumartist_len <= artist_len){
+                    for (int i = 0; i < albumartist_len && rem_space > 0; i++)
+                    {
+                        cur_str[0] = pid3->albumartist[i];
+                        cur_str++;
+                        rem_space--;
+                    }
+                  }else{
+                    for (int i = 0; i < artist_len && rem_space > 0; i++)
+                    {
+                        cur_str[0] = pid3->artist[i];
+                        cur_str++;
+                        rem_space--;
+                    }
+                  }
+                  if (rem_space > 10 && album_len > 0){
+                      cur_str[0] = (char) '/';
+                      cur_str += 1;
+                      rem_space -= 1;
+
+                      for (int i = 0; i< album_len && rem_space > 0; i++){
+                        cur_str[0] = pid3->album[i];
+                        cur_str++;
+                        rem_space--;
+                      }
+                  }
+
+                  if (rem_space > 10){
+                      cur_str[0] = (char) '/';
+                      cur_str += 1;
+                      rem_space -= 1;
+                      cur_str = strmemccpy(cur_str, (pid3->title &&
+                                           pid3->title[0] != '\0') ? pid3->title :
+                                           (char*) str(LANG_TAGNAVI_UNTAGGED),
+                                           rem_space);
+                  }
+
+                  if (cur_str)
+                      track->attr |= PLAYLIST_ATTR_RETRIEVE_ID3_SUCCEEDED;
+
+                }
+
                 /* Title & Album */
+                /*
                 if (pid3->title && pid3->title[0] != '\0')
                 {
                     char* cur_str = id3viewc;
@@ -567,6 +691,7 @@ static void format_line(struct playlist_entry* track, char* str,
                             track->attr |= PLAYLIST_ATTR_RETRIEVE_ID3_SUCCEEDED;
                     }
                 }
+                */
             }
             else if (global_settings.playlist_viewer_track_display ==
                      PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE)
@@ -898,6 +1023,7 @@ static int playlist_callback_voice(int selected_item, void *data)
         case PLAYLIST_VIEWER_ENTRY_SHOW_FILE_NAME:
             /*filename only*/
         case PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE_AND_ALBUM:
+        case PLAYLIST_VIEWER_ENTRY_SHOW_ID3_SHORT_ARTIST_ALBUM_AND_TITLE:
             /* If loading from tags failed, only talk the file name */
         case PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE:
             /* If loading from tags failed, only talk the file name */

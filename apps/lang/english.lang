@@ -2056,6 +2056,20 @@
   </voice>
 </phrase>
 <phrase>
+  id: LANG_DISPLAY_SHORT_ARTIST_ALBUM_AND_TITLE
+  desc: track display options
+  user: core
+  <source>
+    *: "Short Artist Album and Title"
+  </source>
+  <dest>
+    *: "Short Artist Album and Title"
+  </dest>
+  <voice>
+    *: "Short Artist Album and Title"
+  </voice>
+</phrase>
+<phrase>
   id: LANG_DISPLAY_TITLE_FROMTAGS
   desc: track display options
   user: core

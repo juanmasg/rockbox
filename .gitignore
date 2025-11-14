@@ -8,6 +8,10 @@
 *.o
 *.a
 *~
+*.sw?
+/prefix/
+.gitignore
+
 __pycache__
 .DS_STORE
 

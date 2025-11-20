@@ -111,6 +111,7 @@ struct button_map bm[] = {
     { SDLK_KP_PLUS,    175, 539, 41, "Play" },
     { SDLK_KP_8,        100, 375, 35, "Scroll Back" },
     { SDLK_KP_2,        245, 375, 35, "Scroll Fwd" },
+    { SDLK_h,           5, 10, 20, "Hold" },
 #elif defined (IPOD_COLOR)
     { SDLK_KP_5,        128, 362, 35, "Select" },
     { SDLK_KP_4,         55, 358, 38, "Left" },

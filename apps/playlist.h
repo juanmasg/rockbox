@@ -35,6 +35,7 @@
 #define PLAYLIST_ATTR_SKIPPED   0x04
 #define PLAYLIST_ATTR_RETRIEVE_ID3_ATTEMPTED   0x08
 #define PLAYLIST_ATTR_RETRIEVE_ID3_SUCCEEDED   0x10
+#define PLAYLIST_ATTR_OUT_OF_SCOPE  0x20
 
 #define PLAYLIST_DISPLAY_COUNT  10
 
@@ -120,6 +121,7 @@ void playlist_shutdown(void);
 int playlist_create(const char *dir, const char *file);
 int playlist_resume(void);
 int playlist_shuffle(int random_seed, int start_index);
+int playlist_set_scope(struct playlist_info *playlist);
 unsigned int playlist_get_filename_crc32(struct playlist_info *playlist,
                                          int index);
 void playlist_resume_track(int start_index, unsigned int crc,

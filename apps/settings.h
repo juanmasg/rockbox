@@ -128,6 +128,16 @@ enum {
     SINGLE_MODE_GENRE
 };
 
+/* scope options */
+enum {
+    SCOPE_ALL = 0,
+    SCOPE_DIRECTORY,
+    SCOPE_ARTIST,
+    SCOPE_ALBUM,
+    SCOPE_YEAR,
+    SCOPE_RANDOM,
+};
+
 enum
 {
     QUEUE_HIDE = 0,
@@ -552,6 +562,8 @@ struct user_settings
     int single_mode;    /* single mode - stop after every track, album, album artist,
                            artist, composer, work, or genre */
     bool party_mode;    /* party mode - unstoppable music */
+    int scope;          /* limit the current playlist to the same artist, album or genre */
+    int scope_uses_tagdb; /* Use tagcache instead of file path parsing */
     bool cuesheet;
     bool car_adapter_mode; /* 0=off 1=on */
     int car_adapter_mode_delay; /* delay before resume,  in seconds*/

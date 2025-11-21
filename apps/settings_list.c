@@ -785,6 +785,22 @@ static void repeat_mode_callback(int repeat)
     (void)repeat;
 }
 
+static void scope_callback(int scope)
+{
+  struct playlist_info *playlist = playlist_get_current();
+  //playlist_set_scope(playlist);
+  //(void)scope;
+  if (playlist->started)
+  {
+    if ((audio_status() & AUDIO_STATUS_PLAY) == AUDIO_STATUS_PLAY)
+    {
+      replaygain_update();
+      playlist_set_scope(playlist);
+    }
+    (void)scope;
+  }
+}
+
 static void treesort_callback(int value)
 {
     (void) value;
@@ -1471,6 +1487,17 @@ const struct settings_list settings[] = {
                   ID2P(LANG_ID3_GROUPING),
                   ID2P(LANG_ID3_GENRE)),
     OFFON_SETTING(0,party_mode,LANG_PARTY_MODE,false,"party mode",NULL),
+    CHOICE_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, scope,
+                  LANG_SCOPE, SCOPE_ALL, "scope",
+                  "all,directory,artist,album,year,random",
+                  scope_callback, 6, 
+                  ID2P(LANG_ALL),
+                  ID2P(LANG_DIRECTORY),
+                  ID2P(LANG_ID3_ARTIST),
+                  ID2P(LANG_ID3_ALBUM),
+                  ID2P(LANG_ID3_YEAR),
+                  ID2P(LANG_RANDOM)),
+    OFFON_SETTING(0, scope_uses_tagdb, LANG_SCOPE_USES_TAGDB,false,"Scope uses tag database", NULL),
     OFFON_SETTING(0,fade_on_stop,LANG_FADE_ON_STOP,true,"volume fade",NULL),
     INT_SETTING(F_TIME_SETTING, ff_rewind_min_step, LANG_FFRW_STEP, 1,
                 "scan min step", UNIT_SEC, 1, 60, 1, NULL, NULL, NULL),

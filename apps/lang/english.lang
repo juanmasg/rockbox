@@ -1384,6 +1384,34 @@
   </voice>
 </phrase>
 <phrase>
+  id: LANG_SCOPE
+  desc: scope
+  user: core
+  <source>
+    *: "Scope"
+  </source>
+  <dest>
+    *: "Scope"
+  </dest>
+  <voice>
+    *: "Scope"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SCOPE_USES_TAGDB
+  desc: scope
+  user: core
+  <source>
+    *: "Scope uses tag database"
+  </source>
+  <dest>
+    *: "Scope uses tag database"
+  </dest>
+  <voice>
+    *: "Scope uses tag database"
+  </voice>
+</phrase>
+<phrase>
   id: LANG_CROSSFADE
   desc: in playback settings
   user: core

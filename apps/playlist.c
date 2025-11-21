@@ -74,6 +74,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <time.h>
 #include "string-extra.h"
 #include "playlist.h"
 #include "ata_idle_notify.h"
@@ -110,6 +111,9 @@
 #include "logdiskf.h"
 #ifdef HAVE_DIRCACHE
 #include "dircache.h"
+#endif
+#ifdef HAVE_TAGCACHE
+#include "tagcache.h"
 #endif
 #include "logf.h"
 #include "panic.h"
@@ -3095,6 +3099,257 @@ int playlist_remove_all_tracks(struct playlist_info *playlist)
     playlist_write_unlock(playlist);
     dc_thread_start(playlist, false);
     return result;
+}
+
+/*
+ * Sets the playlist scope. Check current artist/album/genre and mark the
+ * tracks that don't match so they can be skipped.
+ */
+
+struct filename_tags{
+  char artist[120];
+  char year[5];
+  char album[120];
+};
+
+#define MAX_SCOPE_DIR_LEN 255
+
+bool scope_tag_eq(struct filename_tags *src, struct filename_tags *dst){
+  switch(global_settings.scope){
+    case SCOPE_ARTIST:
+      //DEBUGF("Check artist %s vs. artist %s\n", src->artist, dst->artist);
+      return strcmp(src->artist, dst->artist) == 0;
+    case SCOPE_ALBUM:
+      //DEBUGF("Check album %s vs. album %s\n", src->album, dst->album);
+      return strcmp(src->album, dst->album) == 0;
+    case SCOPE_YEAR:
+      //DEBUGF("Check year %s vs. year %s\n", src->year, dst->year);
+      return strcmp(src->year, dst->year) == 0;
+  }
+  return false;
+}
+
+#ifndef strncpy
+char *strncpy(char *dst, const char *src, size_t n)
+{
+   int i;
+   char *temp;
+   temp = dst;
+   for (i = 0; i < (int)n; i++)
+      *dst++ = *src++;
+   return temp;
+}
+
+#endif
+
+void get_dirname_from_track_info(struct playlist_track_info *info, char *dir){
+    char *file = strrchr(info->filename, '/');
+
+    int filename_len = strlen(info->filename);
+    int file_len = strlen(file);
+    int dir_len = filename_len - file_len;
+
+    dir_len = dir_len < MAX_SCOPE_DIR_LEN ? dir_len : MAX_SCOPE_DIR_LEN - 1;
+
+    strncpy(dir, info->filename, dir_len);
+    dir[dir_len] = '\0';
+}
+
+//char *get_basedir_from_track_info(struct playlist_track_info *info, char *dir){
+//
+//    dir = get_dirname_from_track_info(info);
+//    return dir;
+//}
+
+void parse_filepath(char *filename, struct filename_tags *tags){
+  /* 
+   * /rootpath/some/sub/directory/Artist - YEAR - Album (Misc, misc...)/Song.flac
+   */
+  int filename_len = strlen(filename);
+  char *file = strrchr(filename, '/');
+  char dir[filename_len-strlen(file)];
+  strncpy(dir, filename, filename_len-strlen(file));
+  char *last_dir = strrchr(dir, '/') + 1;
+
+  // Locate (
+
+  //DEBUGF("GET LAST DIRECTORY FILE IS %s\n", file);
+  //DEBUGF("GET LAST DIRECTORY DIR IS %s\n", dir);
+  //DEBUGF("GET LAST DIRECTORY LASTDIR IS %s\n", last_dir);
+  
+  int lastdir_len = strlen(last_dir);
+  int i=0;
+  while (i<lastdir_len){
+    //DEBUGF("CUR CHR %c\n", last_dir[i]);
+    if (last_dir[i] == ' ' && last_dir[i+1] == '-'){
+      strncpy(tags->artist, last_dir, i);
+      tags->artist[i] = '\0';
+
+      // Skip to start of year and copy year
+      last_dir += i+3;
+      strncpy(tags->year, last_dir, 4);
+      tags->year[4] = '\0';
+
+      // Skip to beginning of album name.
+      last_dir += 7;
+      break;
+    }
+    i++;
+  }
+
+  lastdir_len = strlen(last_dir);
+  while(true){
+    if (i == lastdir_len || last_dir[i] == '('){
+      strncpy(tags->album, last_dir, i);
+      strncpy(tags->album, last_dir, i);
+      tags->album[i] = '\0';
+      break;
+    }
+    i++;
+  }
+}
+
+int playlist_set_scope(struct playlist_info *playlist)
+{
+  int scope = global_settings.scope;
+//  int scope_uses_tagdb = global_settings.scope_uses_tagdb;
+  struct playlist_track_info cur_info, iter_info;
+  unsigned long current = playlist->indices[playlist->index];
+  unsigned long first = playlist->indices[playlist->first_index];
+
+  playlist_get_track_info(playlist, playlist->index, &cur_info);
+
+  dc_thread_stop(playlist);
+  playlist_write_lock(playlist);
+
+  check_control(playlist);
+
+  DEBUGF("Playlist amount: %d\n", playlist->amount);
+  DEBUGF("playlist->index: %d first %ld current: %ld\n", playlist->index, first, current);
+  DEBUGF("Cur info %s %d %d %d\n", cur_info.filename, cur_info.attr, cur_info.index, cur_info.display_index);
+
+  cpu_boost(true);
+#ifdef time
+  time_t begin_t = time(NULL);
+  DEBUGF("----------Scope BEGIN %ld\n", begin_t);
+#endif
+
+  if (scope == SCOPE_ALL){
+    for (int i=0; i<playlist->amount; i++){
+      playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+    }
+  }else if(scope == SCOPE_RANDOM){
+    srand(current_tick);
+    for (int i=0; i<playlist->amount; i++){
+      if (rand() % 10 == 0){
+        playlist->indices[i] |= PLAYLIST_SKIPPED;
+      }else{
+        playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+      }
+    }
+  }else if(scope == SCOPE_DIRECTORY){
+    char ref_dir[MAX_SCOPE_DIR_LEN], iter_dir[MAX_SCOPE_DIR_LEN];
+    
+    get_dirname_from_track_info(&cur_info, ref_dir);
+
+    for (int i=0; i<playlist->amount; i++){
+      // Skip the current one used as reference
+      if (i == playlist->index){
+        continue;
+      }
+      playlist_get_track_info(playlist, i, &iter_info);
+      //strncpy(iter_dir, iter_info.filename, filename_len - file_len);
+      get_dirname_from_track_info(&iter_info, iter_dir);
+      if (strcmp(iter_dir, ref_dir) != 0){
+        playlist->indices[i] |= PLAYLIST_SKIPPED;
+      }else{
+        DEBUGF("DIR MATCH! \"%s\" matches current \"%s\" ??\n", iter_dir, ref_dir);
+        playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+      }
+    }
+  }else if (scope == SCOPE_ARTIST || scope == SCOPE_ALBUM || scope == SCOPE_YEAR){
+
+//#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE)
+//    if (global_settings.scope_uses_tagdb){
+//      struct mp3entry cur_id3, iter_id3;
+//      bool cur_success, iter_success;
+//      cur_success = get_metadata_ex(&cur_id3, -1,
+//                            cur_info.filename, METADATA_EXCLUDE_ID3_PATH);
+//
+//      if (cur_success){
+//        DEBUGF("CUR SUCCESS %d %s %s %s\n", cur_success,
+//                        cur_id3.albumartist, cur_id3.artist, cur_id3.album);
+//      }else{
+//        DEBUGF("NO SUCCESS %d\n", cur_success);
+//      }
+//
+//      DEBUGF("Using TAGCACHE\n");
+//      for (int i=0; i<playlist->amount; i++){
+//
+//        /* This takes 6 seconds for 150 tracks on uisim without tagcache.
+//         * Doing some path hacks that will work only here as I know
+//         * my own directory format Artist - YEAR - Album (Misc, ...)
+//         * Unfortunately tagcache cannot be used on sim mode.
+//        */
+//
+//        playlist_get_track_info(playlist, i, &iter_info);
+//        if (!tagcache_fill_tags(&iter_id3, iter_info.filename)){
+//          DEBUGF("TAGCACHE Returned false.\n");
+//          /* Refusing to do this without the tagcache */
+//          //iter_success = get_metadata_ex(&iter_id3, -1, iter_info.filename,
+//          //                  METADATA_EXCLUDE_ID3_PATH);
+//
+//          //if (!iter_success){
+//          //  continue;
+//          //}
+//        }
+//      }
+//    }else{ /*global_settings.scope_uses_tagdb */
+//#endif
+      struct filename_tags cur_tags, iter_tags;
+      parse_filepath(cur_info.filename, &cur_tags);
+      //DEBUGF("PARSED FILEPATH artist=%s yr=%s album=%s\n",
+      //          cur_tags.artist, cur_tags.year, cur_tags.album);
+
+      /* Path parsing based match */
+      for (int i=0; i<playlist->amount; i++){
+        playlist_get_track_info(playlist, i, &iter_info);
+        parse_filepath(iter_info.filename, &iter_tags);
+        if (scope_tag_eq(&cur_tags, &iter_tags)){
+          DEBUGF("ARTIST MATCH! %s %s\n", cur_tags.artist, iter_tags.artist);
+          playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+        }else{
+          playlist->indices[i] |= PLAYLIST_SKIPPED;
+        }
+      }
+
+
+//#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE)
+//    } /* global_settings.scope_uses_tagdb */
+//#endif
+  } /* (scope == SCOPE_ARTIST || scope == SCOPE_ALBUM || scope == SCOPE_YEAR) */
+
+
+#ifdef time
+  time_t end_t = time(NULL);
+  DEBUGF("----------Scope END %ld -> %02.8ld\n", end_t, end_t - begin_t);
+#endif
+  cpu_boost(false);
+
+  DEBUGF("CPU unboosted\n");
+
+  if (audio_status() & AUDIO_STATUS_PLAY && playlist->started){
+    audio_flush_and_reload_tracks();
+  }
+
+  DEBUGF("Audio flushed and tracks reloaded\n");
+
+  playlist_write_unlock(playlist);
+  DEBUGF("UNLOCKED!\n");
+  dc_thread_start(playlist, true);
+  DEBUGF("DC thread started\n");
+
+  return 0;
 }
 
 /* playlist_resume helper function

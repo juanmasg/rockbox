@@ -3106,13 +3106,16 @@ int playlist_remove_all_tracks(struct playlist_info *playlist)
  * tracks that don't match so they can be skipped.
  */
 
-struct filename_tags{
-  char artist[120];
-  char year[5];
-  char album[120];
-};
-
 #define MAX_SCOPE_DIR_LEN 255
+#define MAX_SCOPE_ARTIST_LEN 120
+#define MAX_SCOPE_YEAR_LEN 5
+#define MAX_SCOPE_ALBUM_LEN 120
+
+struct filename_tags{
+  char artist[MAX_SCOPE_ARTIST_LEN];
+  char year[MAX_SCOPE_YEAR_LEN];
+  char album[MAX_SCOPE_ALBUM_LEN];
+};
 
 bool scope_tag_eq(struct filename_tags *src, struct filename_tags *dst){
   switch(global_settings.scope){
@@ -3139,10 +3142,14 @@ char *strncpy(char *dst, const char *src, size_t n)
       *dst++ = *src++;
    return temp;
 }
-
 #endif
 
-void get_dirname_from_track_info(struct playlist_track_info *info, char *dir){
+struct directory{
+  char name[MAX_SCOPE_DIR_LEN];
+  int namelen;
+};
+
+void get_dirname_from_track_info(struct playlist_track_info *info, struct directory *dir){
     char *file = strrchr(info->filename, '/');
 
     int filename_len = strlen(info->filename);
@@ -3151,8 +3158,9 @@ void get_dirname_from_track_info(struct playlist_track_info *info, char *dir){
 
     dir_len = dir_len < MAX_SCOPE_DIR_LEN ? dir_len : MAX_SCOPE_DIR_LEN - 1;
 
-    strncpy(dir, info->filename, dir_len);
-    dir[dir_len] = '\0';
+    strncpy(dir->name, info->filename, dir_len);
+    dir->name[dir_len] = '\0';
+    dir->namelen = dir_len;
 }
 
 //char *get_basedir_from_track_info(struct playlist_track_info *info, char *dir){
@@ -3241,16 +3249,16 @@ int playlist_set_scope(struct playlist_info *playlist)
   }else if(scope == SCOPE_RANDOM){
     srand(current_tick);
     for (int i=0; i<playlist->amount; i++){
-      if (rand() % 10 == 0){
+      if (rand() % 5 == 0){
         playlist->indices[i] |= PLAYLIST_SKIPPED;
       }else{
         playlist->indices[i] &= ~PLAYLIST_SKIPPED;
       }
     }
   }else if(scope == SCOPE_DIRECTORY){
-    char ref_dir[MAX_SCOPE_DIR_LEN], iter_dir[MAX_SCOPE_DIR_LEN];
+    struct directory ref_dir, iter_dir;
     
-    get_dirname_from_track_info(&cur_info, ref_dir);
+    get_dirname_from_track_info(&cur_info, &ref_dir);
 
     for (int i=0; i<playlist->amount; i++){
       // Skip the current one used as reference
@@ -3258,12 +3266,12 @@ int playlist_set_scope(struct playlist_info *playlist)
         continue;
       }
       playlist_get_track_info(playlist, i, &iter_info);
-      //strncpy(iter_dir, iter_info.filename, filename_len - file_len);
-      get_dirname_from_track_info(&iter_info, iter_dir);
-      if (strcmp(iter_dir, ref_dir) != 0){
+      get_dirname_from_track_info(&iter_info, &iter_dir);
+      //if (ref_dir.namelen != iter_dir.namelen || strcmp(ref_dir.name, iter_dir.name) != 0){
+      if (ref_dir.namelen != iter_dir.namelen || memcmp(ref_dir.name, iter_dir.name, ref_dir.namelen) != 0){
         playlist->indices[i] |= PLAYLIST_SKIPPED;
       }else{
-        DEBUGF("DIR MATCH! \"%s\" matches current \"%s\" ??\n", iter_dir, ref_dir);
+        DEBUGF("DIR MATCH! \"%s\" matches current \"%s\" ??\n", iter_dir.name, ref_dir.name);
         playlist->indices[i] &= ~PLAYLIST_SKIPPED;
       }
     }

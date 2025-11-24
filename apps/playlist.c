@@ -3115,19 +3115,22 @@ struct filename_tags{
   char artist[MAX_SCOPE_ARTIST_LEN];
   char year[MAX_SCOPE_YEAR_LEN];
   char album[MAX_SCOPE_ALBUM_LEN];
+  size_t artist_len;
+  size_t year_len;
+  size_t album_len;
 };
 
 bool scope_tag_eq(struct filename_tags *src, struct filename_tags *dst){
   switch(global_settings.scope){
     case SCOPE_ARTIST:
       //DEBUGF("Check artist %s vs. artist %s\n", src->artist, dst->artist);
-      return strcmp(src->artist, dst->artist) == 0;
+      return src->artist_len == dst->artist_len && memcmp(src->artist, dst->artist, src->artist_len) == 0;
     case SCOPE_ALBUM:
       //DEBUGF("Check album %s vs. album %s\n", src->album, dst->album);
-      return strcmp(src->album, dst->album) == 0;
+      return src->album_len == dst->album_len && memcmp(src->album, dst->album, src->album_len) == 0;
     case SCOPE_YEAR:
       //DEBUGF("Check year %s vs. year %s\n", src->year, dst->year);
-      return strcmp(src->year, dst->year) == 0;
+      return memcmp(src->year, dst->year, src->year_len) == 0;
   }
   return false;
 }
@@ -3144,12 +3147,12 @@ char *strncpy(char *dst, const char *src, size_t n)
 }
 #endif
 
-struct directory{
+struct str_and_len{
   char name[MAX_SCOPE_DIR_LEN];
   int namelen;
 };
 
-void get_dirname_from_track_info(struct playlist_track_info *info, struct directory *dir){
+void get_dirname_from_track_info(struct playlist_track_info *info, struct str_and_len *dir){
     char *file = strrchr(info->filename, '/');
 
     int filename_len = strlen(info->filename);
@@ -3192,11 +3195,23 @@ void parse_filepath(char *filename, struct filename_tags *tags){
     if (last_dir[i] == ' ' && last_dir[i+1] == '-'){
       strncpy(tags->artist, last_dir, i);
       tags->artist[i] = '\0';
+      tags->artist_len = i;
+
+      /* return early if we only need the artist */
+      if (global_settings.scope == SCOPE_ARTIST){
+        return;
+      }
 
       // Skip to start of year and copy year
       last_dir += i+3;
       strncpy(tags->year, last_dir, 4);
       tags->year[4] = '\0';
+      tags->year_len = 4;
+
+      /* return early if we only need the year */
+      if (global_settings.scope == SCOPE_YEAR){
+        return;
+      }
 
       // Skip to beginning of album name.
       last_dir += 7;
@@ -3211,6 +3226,7 @@ void parse_filepath(char *filename, struct filename_tags *tags){
       strncpy(tags->album, last_dir, i);
       strncpy(tags->album, last_dir, i);
       tags->album[i] = '\0';
+      tags->album_len = i;
       break;
     }
     i++;
@@ -3220,10 +3236,7 @@ void parse_filepath(char *filename, struct filename_tags *tags){
 int playlist_set_scope(struct playlist_info *playlist)
 {
   int scope = global_settings.scope;
-//  int scope_uses_tagdb = global_settings.scope_uses_tagdb;
   struct playlist_track_info cur_info, iter_info;
-  unsigned long current = playlist->indices[playlist->index];
-  unsigned long first = playlist->indices[playlist->first_index];
 
   playlist_get_track_info(playlist, playlist->index, &cur_info);
 
@@ -3233,14 +3246,10 @@ int playlist_set_scope(struct playlist_info *playlist)
   check_control(playlist);
 
   DEBUGF("Playlist amount: %d\n", playlist->amount);
-  DEBUGF("playlist->index: %d first %ld current: %ld\n", playlist->index, first, current);
-  DEBUGF("Cur info %s %d %d %d\n", cur_info.filename, cur_info.attr, cur_info.index, cur_info.display_index);
+  //DEBUGF("Cur info %s %d %d %d\n",
+  //          cur_info.filename, cur_info.attr, cur_info.index, cur_info.display_index);
 
   cpu_boost(true);
-#ifdef time
-  time_t begin_t = time(NULL);
-  DEBUGF("----------Scope BEGIN %ld\n", begin_t);
-#endif
 
   if (scope == SCOPE_ALL){
     for (int i=0; i<playlist->amount; i++){
@@ -3256,7 +3265,7 @@ int playlist_set_scope(struct playlist_info *playlist)
       }
     }
   }else if(scope == SCOPE_DIRECTORY){
-    struct directory ref_dir, iter_dir;
+    struct str_and_len ref_dir, iter_dir;
     
     get_dirname_from_track_info(&cur_info, &ref_dir);
 
@@ -3267,9 +3276,9 @@ int playlist_set_scope(struct playlist_info *playlist)
       }
       playlist_get_track_info(playlist, i, &iter_info);
       get_dirname_from_track_info(&iter_info, &iter_dir);
-      //if (ref_dir.namelen != iter_dir.namelen || strcmp(ref_dir.name, iter_dir.name) != 0){
-      if (ref_dir.namelen != iter_dir.namelen || memcmp(ref_dir.name, iter_dir.name, ref_dir.namelen) != 0){
-        playlist->indices[i] |= PLAYLIST_SKIPPED;
+      if (ref_dir.namelen != iter_dir.namelen ||
+          memcmp(ref_dir.name, iter_dir.name, ref_dir.namelen) != 0){
+            playlist->indices[i] |= PLAYLIST_SKIPPED;
       }else{
         DEBUGF("DIR MATCH! \"%s\" matches current \"%s\" ??\n", iter_dir.name, ref_dir.name);
         playlist->indices[i] &= ~PLAYLIST_SKIPPED;
@@ -3277,43 +3286,30 @@ int playlist_set_scope(struct playlist_info *playlist)
     }
   }else if (scope == SCOPE_ARTIST || scope == SCOPE_ALBUM || scope == SCOPE_YEAR){
 
-//#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE)
-//    if (global_settings.scope_uses_tagdb){
-//      struct mp3entry cur_id3, iter_id3;
-//      bool cur_success, iter_success;
-//      cur_success = get_metadata_ex(&cur_id3, -1,
-//                            cur_info.filename, METADATA_EXCLUDE_ID3_PATH);
-//
-//      if (cur_success){
-//        DEBUGF("CUR SUCCESS %d %s %s %s\n", cur_success,
-//                        cur_id3.albumartist, cur_id3.artist, cur_id3.album);
-//      }else{
-//        DEBUGF("NO SUCCESS %d\n", cur_success);
-//      }
-//
-//      DEBUGF("Using TAGCACHE\n");
-//      for (int i=0; i<playlist->amount; i++){
-//
-//        /* This takes 6 seconds for 150 tracks on uisim without tagcache.
-//         * Doing some path hacks that will work only here as I know
-//         * my own directory format Artist - YEAR - Album (Misc, ...)
-//         * Unfortunately tagcache cannot be used on sim mode.
-//        */
-//
-//        playlist_get_track_info(playlist, i, &iter_info);
-//        if (!tagcache_fill_tags(&iter_id3, iter_info.filename)){
-//          DEBUGF("TAGCACHE Returned false.\n");
-//          /* Refusing to do this without the tagcache */
-//          //iter_success = get_metadata_ex(&iter_id3, -1, iter_info.filename,
-//          //                  METADATA_EXCLUDE_ID3_PATH);
-//
-//          //if (!iter_success){
-//          //  continue;
-//          //}
-//        }
-//      }
-//    }else{ /*global_settings.scope_uses_tagdb */
-//#endif
+#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE) && defined(HAVE_TC_RAMCACHE)
+    if (global_settings.scope_uses_tagdb){
+      struct mp3entry cur_id3, iter_id3;
+      if (tagcache_fill_tags(&cur_id3, cur_info.filename)){
+        DEBUGF("Using TAGCACHE\n");
+        for (int i=0; i<playlist->amount; i++){
+          playlist_get_track_info(playlist, i, &iter_info);
+          /* ipod crashes if I uncomment this block. */
+          //char *artist = get_tag_string(playlist->indices[i], tag_artist);
+          //if (tagcache_fill_tags(&iter_id3, iter_info.filename)){
+          //  if (strcmp(cur_id3.artist, iter_id3.artist) == 0){
+          //    playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+          //  }else{
+          //    playlist->indices[i] |= PLAYLIST_SKIPPED;
+          //  }
+          //}else{
+          //  DEBUGF("TAGCACHE Returned false.\n");
+          //  // TODO: fallback to path parsing.
+          //}
+          break;
+        }
+      }
+    }else{ /*global_settings.scope_uses_tagdb */
+#endif
       struct filename_tags cur_tags, iter_tags;
       parse_filepath(cur_info.filename, &cur_tags);
       //DEBUGF("PARSED FILEPATH artist=%s yr=%s album=%s\n",
@@ -3332,16 +3328,11 @@ int playlist_set_scope(struct playlist_info *playlist)
       }
 
 
-//#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE)
-//    } /* global_settings.scope_uses_tagdb */
-//#endif
+#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE) && defined(HAVE_TC_RAMCACHE)
+    } /* global_settings.scope_uses_tagdb */
+#endif
   } /* (scope == SCOPE_ARTIST || scope == SCOPE_ALBUM || scope == SCOPE_YEAR) */
 
-
-#ifdef time
-  time_t end_t = time(NULL);
-  DEBUGF("----------Scope END %ld -> %02.8ld\n", end_t, end_t - begin_t);
-#endif
   cpu_boost(false);
 
   DEBUGF("CPU unboosted\n");

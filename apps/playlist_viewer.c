@@ -964,9 +964,9 @@ static const char* playlist_callback_name(int selected_item,
 {
     struct playlist_entry *track = pv_get_track(data, selected_item);
 
-    if (track->attr & PLAYLIST_ATTR_SKIPPED){
-      return NULL;
-    }
+    //if (track->attr & PLAYLIST_ATTR_SKIPPED){
+    //  return NULL;
+    //}
 
     format_line(track, buffer, buffer_len);
 

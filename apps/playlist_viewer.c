@@ -546,7 +546,7 @@ static void format_line(struct playlist_entry* track, char* str,
               /* Artist[:9]/Album[:9]/Title */
               if (pid3->title && pid3->title[0] != '\0'){
                   char* cur_str = id3viewc;
-                  int albumartist_len = strlen(pid3->albumartist);
+                  int albumartist_len = pid3->albumartist ? strlen(pid3->albumartist) : 0;
                   int artist_len = strlen(pid3->artist);
                   int album_len = strlen(pid3->album);
                   int rem_space = MAX_PATH;

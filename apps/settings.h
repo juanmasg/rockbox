@@ -563,7 +563,7 @@ struct user_settings
                            artist, composer, work, or genre */
     bool party_mode;    /* party mode - unstoppable music */
     int scope;          /* limit the current playlist to the same artist, album or genre */
-    int scope_uses_tagdb; /* Use tagcache instead of file path parsing */
+    bool scope_uses_tagdb; /* Use tagcache instead of file path parsing */
     bool cuesheet;
     bool car_adapter_mode; /* 0=off 1=on */
     int car_adapter_mode_delay; /* delay before resume,  in seconds*/

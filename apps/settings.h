@@ -681,6 +681,7 @@ struct user_settings
     /* playlist viewer settings */
     bool playlist_viewer_icons; /* display icons on viewer */
     bool playlist_viewer_indices; /* display playlist indices on viewer */
+    bool playlist_viewer_hide_errors; /* hide tracks marked as SKIPPED  */
     int playlist_viewer_track_display; /* how to display tracks in viewer */
 
     /* voice UI settings */

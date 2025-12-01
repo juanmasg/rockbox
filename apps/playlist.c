@@ -2006,6 +2006,16 @@ int playlist_amount_ex(const struct playlist_info* playlist)
     if (!playlist)
         playlist = &current_playlist;
 
+    if (global_settings.playlist_viewer_hide_errors){
+      int amount = 0;
+      for (int i=0; i<playlist->amount; i++){
+        if (! (playlist->indices[i] & PLAYLIST_SKIPPED)){
+          amount++;
+        }
+      }
+      return amount;
+    }
+
     return playlist->amount;
 }
 

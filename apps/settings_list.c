@@ -1549,6 +1549,8 @@ const struct settings_list settings[] = {
                   "playlist viewer icons",NULL),
     OFFON_SETTING(0,playlist_viewer_indices,LANG_SHOW_INDICES,true,
                   "playlist viewer indices",NULL),
+    OFFON_SETTING(0,playlist_viewer_hide_errors,LANG_HIDE_ERROR_TRACKS,false,
+                  "playlist viewer hide errors",NULL),
     CHOICE_SETTING(0, playlist_viewer_track_display, LANG_TRACK_DISPLAY, 0,
                    "playlist viewer track display",
                    "track name,full path,title and album from tags,title from tags,short artist album and title",

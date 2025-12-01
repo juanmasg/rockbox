@@ -139,11 +139,12 @@ MENUITEM_FUNCTION(clear_catalog_directory_item, 0, ID2P(LANG_RESET_PLAYLISTCAT_D
 /* Playlist viewer settings submenu */
 MENUITEM_SETTING(show_icons, &global_settings.playlist_viewer_icons, NULL);
 MENUITEM_SETTING(show_indices, &global_settings.playlist_viewer_indices, NULL);
+MENUITEM_SETTING(hide_errors, &global_settings.playlist_viewer_hide_errors, NULL);
 MENUITEM_SETTING(track_display,
                  &global_settings.playlist_viewer_track_display, NULL);
 MAKE_MENU(viewer_settings_menu, ID2P(LANG_PLAYLISTVIEWER_SETTINGS),
           NULL, Icon_Playlist,
-          &show_icons, &show_indices, &track_display);
+          &show_icons, &show_indices, &track_display, &hide_errors);
 
 /* Current Playlist submenu */
 MENUITEM_SETTING(warn_on_erase, &global_settings.warnon_erase_dynplaylist, NULL);

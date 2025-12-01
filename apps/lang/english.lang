@@ -5844,6 +5844,20 @@
   </voice>
 </phrase>
 <phrase>
+  id: LANG_HIDE_ERROR_TRACKS
+  desc: in playlist viewer menu
+  user: core
+  <source>
+    *: "Hide tracks with errors"
+  </source>
+  <dest>
+    *: "Hide tracks with errors"
+  </dest>
+  <voice>
+    *: "Hide tracks with errors"
+  </voice>
+</phrase>
+<phrase>
   id: LANG_TRACK_DISPLAY
   desc: in playlist viewer on+play menu
   user: core

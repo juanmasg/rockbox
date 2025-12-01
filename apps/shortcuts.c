@@ -28,6 +28,7 @@
 #include "power.h"
 #include "action.h"
 #include "ata_idle_notify.h"
+#include "debug.h"
 #include "debug_menu.h"
 #include "core_alloc.h"
 #include "list.h"
@@ -47,6 +48,7 @@
 #include "screens.h"
 #include "talk.h"
 #include "yesno.h"
+#include "tagcache.h"
 
 #define MAX_SHORTCUT_NAME 64
 #define SHORTCUTS_HDR "[shortcut]"
@@ -62,12 +64,15 @@ static const char * const type_strings[SHORTCUT_TYPE_COUNT] = {
     [SHORTCUT_REBOOT] = "reboot",
     [SHORTCUT_TIME] = "time",
     [SHORTCUT_FILE] = "file",
+    [SHORTCUT_GROUP] = "group",
+    [SHORTCUT_FUNCTION] = "function",
 };
 
 struct shortcut {
     enum shortcut_type type;
     int8_t icon;
     char name[MAX_SHORTCUT_NAME];
+    char group[MAX_SHORTCUT_NAME];
     char talk_clip[MAX_PATH];
     const struct settings_list *setting;
     union {
@@ -104,6 +109,17 @@ static int move_callback(int handle, void *current, void *new)
 static struct buflib_callbacks shortcut_ops = {
     .move_callback = move_callback,
 };
+
+static char *get_group_name(int selected_item, void * data,
+                            char *buffer, size_t buffer_len){
+
+  DEBUGF("GROUP GET NAME %d %s (%d)\n", selected_item, buffer, buffer_len);
+  (void)selected_item; (void)data; (void)buffer; (void)buffer_len;
+  snprintf(buffer, buffer_len, "GGG111");
+  return buffer;
+}
+
+MENUITEM_RETURNVALUE_DYNTEXT(group1, 1, NULL, get_group_name, NULL, NULL, Icon_NOICON);
 
 static void reset_shortcuts(void)
 {
@@ -204,6 +220,10 @@ static bool verify_shortcut(struct shortcut* sc)
         case SHORTCUT_SETTING_APPLY:
         case SHORTCUT_SETTING:
             return sc->setting != NULL;
+        case SHORTCUT_GROUP:
+            return sc->name[0] != '\0';
+        case SHORTCUT_FUNCTION:
+            return sc->name[0] != '\0';
         case SHORTCUT_TIME:
         case SHORTCUT_DEBUGITEM:
         case SHORTCUT_SEPARATOR:
@@ -315,6 +335,20 @@ void shortcuts_add(enum shortcut_type type, const char* value)
     register_storage_idle_func(shortcuts_ata_idle_callback);
 }
 
+
+//static int show_group(void)
+//{
+//  return 0;
+//}
+
+
+//MENUITEM_FUNCTION(shortcut_group_item, 0, ID2P(LANG_GROUPING),
+//                  show_group, NULL, Icon_NOICON);
+
+//MAKE_MENU(shortcut_group, ID2P(LANG_GROUPING), NULL, Icon_NOICON, 
+//            &shortcut_group_item);
+
+
 static int readline_cb(int n, char *buf, void *parameters)
 {
     (void)n;
@@ -338,7 +372,7 @@ static int readline_cb(int n, char *buf, void *parameters)
     else if (sc && settings_parseline(buf, &name, &value))
     {
         static const char * const nm_options[] = {"type", "name", "data",
-                                                  "icon", "talkclip", NULL};
+                                                  "icon", "talkclip", "group", NULL};
         int nm_op = string_option(name, nm_options, false);
 
         if (nm_op == 0) /*type*/
@@ -411,6 +445,8 @@ static int readline_cb(int n, char *buf, void *parameters)
                     else
                         sc->type = SHORTCUT_UNDEFINED; /* error */
                     break;
+                case SHORTCUT_GROUP:
+                case SHORTCUT_FUNCTION:
                 case SHORTCUT_SEPARATOR:
                 case SHORTCUT_SHUTDOWN:
                 case SHORTCUT_REBOOT:
@@ -432,6 +468,14 @@ static int readline_cb(int n, char *buf, void *parameters)
         else if (nm_op == 4) /*talkclip*/
         {
             strmemccpy(sc->talk_clip, value, MAX_PATH);
+        }
+        else if (nm_op == 5) /*group*/
+        {
+            strmemccpy(sc->group, value, MAX_SHORTCUT_NAME);
+
+            //MAKE_MENU(shortcut_group, ID2P(LANG_GROUPING), NULL, Icon_NOICON, 
+            //            &shortcut_group_item);
+        
         }
     }
     return 0;
@@ -487,6 +531,10 @@ static const char * shortcut_menu_get_name(int selected_item, void * data,
     }
     else if (sc->type == SHORTCUT_SEPARATOR)
         return sc->name;
+    else if (sc->type == SHORTCUT_GROUP){
+        snprintf(buffer, buffer_len, "G(%s)", sc->name);
+        return buffer;
+    }
     else if (sc->type == SHORTCUT_TIME)
     {
         if (sc->u.timedata.sleep_timeout < 0
@@ -720,6 +768,7 @@ static void apply_new_setting(const struct settings_list *setting)
 
 int do_shortcut_menu(void *ignored)
 {
+    DEBUGF("do_shortcut_menu()\n");
     (void)ignored;
     struct simplelist_info list;
     struct shortcut *sc;
@@ -775,6 +824,31 @@ int do_shortcut_menu(void *ignored)
                                                   dir_exists(sc->u.path) ? ATTR_DIRECTORY :
                                                   filetype_get_attr(sc->u.path),
                                                   NULL);
+                    }
+                    break;
+                case SHORTCUT_FUNCTION:
+                    if (strcmp(sc->name, "Context Menu") == 0)
+                    {
+                      struct mp3entry *id3 = audio_current_track();
+                      onplay(id3->path, FILE_ATTR_AUDIO, CONTEXT_WPS, false, ONPLAY_NO_CUSTOMACTION);
+                      /* Go to WPS as if we called it from WPS */
+                      done = GO_TO_WPS;
+                    }else if (strcmp(sc->name, "Album Artist") == 0 ||
+                              strcmp(sc->name, "Artist") == 0 ||
+                              strcmp(sc->name, "Album") == 0 ||
+                              strcmp(sc->name, "Genre") == 0 ||
+                              strcmp(sc->name, "Year") == 0)
+                    {
+#ifdef HAVE_TAGCACHE
+                      if (tagcache_is_usable()){
+                        struct browse_context browse = {
+                          .dirfilter = SHOW_ID3DB,
+                          .icon = Icon_NOICON,
+                          .root = sc->name, //"/",
+                        };
+                        done = rockbox_browse(&browse);
+                      }
+#endif
                     }
                     break;
                 case SHORTCUT_FILE:
@@ -854,12 +928,17 @@ int do_shortcut_menu(void *ignored)
                             toggle_sleeptimer();
                     }
                     break;
+                case SHORTCUT_GROUP:
+                    //int menu_selection = do_menu(&shortcut_group, NULL, NULL, false);
+                    //DEBUGF("menu_selection ret %d\n", menu_selection);
+                    break;
                 case SHORTCUT_UNDEFINED:
                 default:
                     break;
             }
         }
     }
+    DEBUGF("Shortcuts done? %d (GO_TO_PLUGIN IS %d)\n", done, GO_TO_PLUGIN);
     if (GO_TO_PLUGIN == done)
         pop_current_activity_without_refresh();
     else

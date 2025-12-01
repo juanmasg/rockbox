@@ -3308,7 +3308,7 @@ int playlist_set_scope(struct playlist_info *playlist)
           logf("Using TAGCACHE\n");
           for (int i=0; i<playlist->amount; i++){
             playlist_get_track_info(playlist, i, &iter_info);
-            /* ipod crashes if I uncomment this block. */
+            /* ipod crashes if I uncomment this block even if not setting scope artist/album/year (!?!?). */
             ////char *artist = get_tag_string(playlist->indices[i], tag_artist);
             //bool ret = tagcache_fill_tags(&iter_id3, iter_info.filename);
             //logf("Bool ret returns: %d\n", ret);

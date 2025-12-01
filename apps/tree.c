@@ -637,7 +637,26 @@ static void set_current_file_ex(const char *path, const char *filename)
     /* in ID3DB mode it is a bad idea to call this function */
     /* (only happens with `follow playlist') */
     if( *tc.dirfilter == SHOW_ID3DB )
-        return;
+    {
+      //return;
+      DEBUGF("setcurrent_file_ex path %s\n", path);
+      if (strcmp(path, "Album Artist") == 0){
+        tc.selected_item = 0;
+      }else if (strcmp(path, "Artist") == 0){
+        tc.selected_item = 1;
+      }else if (strcmp(path, "Album") == 0){
+        tc.selected_item = 2;
+      }else if (strcmp(path, "Genre") == 0){
+        tc.selected_item = 3;
+      }else if (strcmp(path, "Year") == 0){
+        tc.selected_item = 4;
+      }else{
+        tc.selected_item = 0;
+      }
+
+      return;
+
+    }
 #endif
 
     if (!filename) /* path and filename supplied combined */
@@ -756,6 +775,14 @@ static int dirbrowse(void)
         return exit_to_new_screen(GO_TO_PREVIOUS);  /* No files found for rockbox_browse() */
     }
 
+    //if (id3db && strcmp(tc.browse->root, "/") != 0){
+    //  tc.dirlevel = 0;
+    //  tagtree_enter(&tc, true);
+    //  FOR_NB_SCREENS(i)
+    //    screens[i].scroll_stop();
+    //  numentries = update_dir();
+    //}
+
     while(tc.browse && tc.is_browsing) {
         bool restore = false;
         if (tc.dirlevel < 0)
@@ -797,8 +824,11 @@ static int dirbrowse(void)
                         get_current_file(tc.browse->buf, tc.browse->bufsize);
                         return exit_to_new_screen(GO_TO_PREVIOUS);
                     }
+                    DEBUGF("dirbrowse() BROWSE_SELECTONLY entry name %s album_name %s\n",
+                            entry->name, entry->album_name);
                 }
 #ifdef HAVE_TAGCACHE
+                DEBUGF("dirbrowse() calling tagtree_enter(tc, true); id3db? %d\n", id3db);
                 switch (id3db ? tagtree_enter(&tc, true) : ft_enter(&tc))
 #else
                 switch (ft_enter(&tc))
@@ -1155,10 +1185,15 @@ int rockbox_browse(struct browse_context *browse)
                 tc.dirfilter = &global_settings.dirfilter;
             tc.browse = browse;
             set_current_file(browse->root);
-            if (browse->flags&BROWSE_RUNFILE)
+            DEBUGF("rockbox_browse() set_current_file(%s)\n", browse->root);
+            DEBUGF("rockbox_browse() currdir is %s\n", tc.currdir);
+            if (browse->flags&BROWSE_RUNFILE){
+                DEBUGF("rockbox_browse() just fc_enter()\n");
                 ret_val = ft_enter(&tc);
-            else
+            }else{
+                DEBUGF("rockbox_browse() dirbrowse()!!!\n");
                 ret_val = dirbrowse();
+            }
         }
     }
 

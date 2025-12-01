@@ -273,6 +273,10 @@ static int browser(void* param)
             last_ft_dirlevel = tc->dirlevel;
             tc->dirlevel = last_db_dirlevel;
             tc->selected_item = last_db_selection;
+            DEBUGF("root_menu.c last_ft_dirlevel %d, dirlevel %d, selected_item %d\n",
+                    last_ft_dirlevel, tc->dirlevel, tc->selected_item);
+            DEBUGF("root_menu.c folder %s last_folder %s\n",
+                    folder, last_folder);
             push_current_activity(ACTIVITY_DATABASEBROWSER);
         break;
 #endif /*HAVE_TAGCACHE*/
@@ -309,6 +313,8 @@ static int browser(void* param)
             last_db_dirlevel = tc->dirlevel;
             last_db_selection = tc->selected_item;
             tc->dirlevel = last_ft_dirlevel;
+            DEBUGF("GO_TO_DBBROWSER: last_ft_dirlevel %d, dirlevel %d, selected_item %d\n",
+                    last_ft_dirlevel, tc->dirlevel, tc->selected_item);
         break;
 #endif
     }

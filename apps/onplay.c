@@ -303,6 +303,7 @@ static void op_playlist_insert_selected(int position, bool queue)
 /* CONTEXT_[TREE|ID3DB|STD] playlist options */
 static int add_to_playlist(void* arg)
 {
+    DEBUGF("onplay.c add_to_playlist()\n");
     struct add_to_pl_param* param = arg;
     int position = param->position;
     bool new_playlist = (param->flags & PL_REPLACE) == PL_REPLACE;
@@ -1383,6 +1384,7 @@ static int execute_hotkey(bool is_wps)
 
 int onplay(char* file, int attr, int from_context, bool hotkey, int customaction)
 {
+    DEBUGF("ONPLAY(file=%s, attr=%d, from_context=%d, hotkey=%d, customaction=%d)\n", file, attr, from_context, hotkey, customaction);
     const struct menu_item_ex *menu;
     onplay_result = ONPLAY_OK;
     ctx_current_playlist_insert = NULL;

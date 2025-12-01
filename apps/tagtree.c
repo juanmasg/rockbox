@@ -2122,6 +2122,9 @@ int tagtree_enter(struct tree_context* c, bool is_visible)
 {
     logf( "%s", __func__);
 
+    DEBUGF("tagtree_enter(currdir %s dirlevel %d selected_item %d b.title %s b.root %s b.selected %s buf %s)\n",
+        c->currdir, c->dirlevel, c->selected_item, c->browse->title, c->browse->root, c->browse->selected, c->browse->buf);
+
     int rc = 0;
     struct tagentry *dptr;
     struct mp3entry *id3;
@@ -2285,6 +2288,7 @@ int tagtree_enter(struct tree_context* c, bool is_visible)
                 c->dirlevel--;
                 /* about to create a new current playlist...
                  allow user to cancel the operation */
+                DEBUGF("tagtree_enter() -> warn_on_pl_erase()\n");
                 if (!warn_on_pl_erase())
                     break;
                 if (tagtree_play_folder(c) >= 0)
@@ -2736,6 +2740,9 @@ static int tagtree_play_folder(struct tree_context* c)
 {
     logf( "%s", __func__);
     int start_index = c->selected_item;
+
+    DEBUGF("tagtree_play_folder(currdir %s dirlevel %d selected_item %d b.title %s b.root %s b.selected %s buf %s)\n",
+        c->currdir, c->dirlevel, c->selected_item, c->browse->title, c->browse->root, c->browse->selected, c->browse->buf);
 
     if (playlist_create(NULL, NULL) < 0)
     {

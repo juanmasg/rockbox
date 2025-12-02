@@ -110,17 +110,17 @@ static struct buflib_callbacks shortcut_ops = {
     .move_callback = move_callback,
 };
 
-static char *get_group_name(int selected_item, void * data,
-                            char *buffer, size_t buffer_len){
+//static char *get_group_name(int selected_item, void * data,
+//                            char *buffer, size_t buffer_len){
+//
+//  DEBUGF("GROUP GET NAME %d %s (%ld)\n", selected_item, buffer, buffer_len);
+//  (void)selected_item; (void)data; (void)buffer; (void)buffer_len;
+//  snprintf(buffer, buffer_len, "GGG111");
+//  return buffer;
+//}
 
-  DEBUGF("GROUP GET NAME %d %s (%d)\n", selected_item, buffer, buffer_len);
-  (void)selected_item; (void)data; (void)buffer; (void)buffer_len;
-  snprintf(buffer, buffer_len, "GGG111");
-  return buffer;
-}
-
-MENUITEM_RETURNVALUE_DYNTEXT(group1, 1, NULL, get_group_name, NULL, NULL, Icon_NOICON);
-
+//MENUITEM_RETURNVALUE_DYNTEXT(group1, 1, NULL, shortcut_menu_get_name, NULL, NULL, Icon_NOICON);
+//
 static void reset_shortcuts(void)
 {
     int current_handle = first_handle;
@@ -415,6 +415,7 @@ static int readline_cb(int n, char *buf, void *parameters)
                 }
                 case SHORTCUT_SETTING_APPLY:
                 case SHORTCUT_SETTING:
+                    DEBUGF("Shortcut setting name %s value %s\n", name, value);
                     /* can handle 'name: value' pair for either type */
                     if (settings_parseline(value, &name, &value))
                     {
@@ -521,11 +522,19 @@ static const char * shortcut_menu_get_name(int selected_item, void * data,
         return "";
     const char *ret = sc->u.path;
 
-    if (sc->type == SHORTCUT_SETTING && sc->name[0] == '\0')
+    if (sc->type == SHORTCUT_SETTING && sc->name[0] == '\0'){
+        char bool_value[4];
+        if ((sc->setting->flags & F_T_MASK) == F_T_BOOL){
+         cfg_to_string(sc->setting, (char*)&bool_value, 4);
+         snprintf(buffer, buffer_len, "%s (%s)",
+          P2STR(ID2P(sc->setting->lang_id)), bool_value);
+          return buffer;
+        }
         return P2STR(ID2P(sc->setting->lang_id));
-    else if (sc->type == SHORTCUT_SETTING_APPLY && sc->name[0] == '\0')
+
+    }else if (sc->type == SHORTCUT_SETTING_APPLY && sc->name[0] == '\0')
     {
-        snprintf(buffer, buffer_len, "%s (%s)",
+        snprintf(buffer, buffer_len, "%s set \"%s\"",
                  P2STR(ID2P(sc->setting->lang_id)), sc->u.path);
         return buffer;
     }
@@ -533,6 +542,10 @@ static const char * shortcut_menu_get_name(int selected_item, void * data,
         return sc->name;
     else if (sc->type == SHORTCUT_GROUP){
         snprintf(buffer, buffer_len, "G(%s)", sc->name);
+        return buffer;
+    }
+    else if (sc->type == SHORTCUT_FUNCTION){
+        snprintf(buffer, buffer_len, "F(%s)", sc->name);
         return buffer;
     }
     else if (sc->type == SHORTCUT_TIME)

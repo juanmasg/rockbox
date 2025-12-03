@@ -176,7 +176,7 @@ void playlist_set_modified(struct playlist_info* playlist, bool modified);
 bool playlist_allow_dirplay(const struct playlist_info* playlist);
 int playlist_get_first_index(const struct playlist_info* playlist);
 int playlist_get_seed(const struct playlist_info* playlist);
-int playlist_amount_ex(const struct playlist_info* playlist);
+int playlist_amount_ex(const struct playlist_info* playlist, int attr);
 char *playlist_name(const struct playlist_info* playlist, char *buf,
                     int buf_size);
 char *playlist_get_name(const struct playlist_info* playlist, char *buf,

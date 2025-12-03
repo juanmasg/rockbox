@@ -2001,15 +2001,16 @@ void playlist_shutdown(void)
 }
 
 /* returns number of tracks in playlist (includes queued/inserted tracks) */
-int playlist_amount_ex(const struct playlist_info* playlist)
+/* exclude those matching attr (e.g: PLAYLIST_SKIPPED) */
+int playlist_amount_ex(const struct playlist_info* playlist, int attr)
 {
     if (!playlist)
         playlist = &current_playlist;
 
-    if (global_settings.playlist_viewer_hide_errors){
-      int amount = 0;
+    if (attr){
+      int amount=0;
       for (int i=0; i<playlist->amount; i++){
-        if (! (playlist->indices[i] & PLAYLIST_SKIPPED)){
+        if (! (playlist->indices[i] & attr)){
           amount++;
         }
       }
@@ -2022,7 +2023,7 @@ int playlist_amount_ex(const struct playlist_info* playlist)
 /* returns number of tracks in current playlist */
 int playlist_amount(void)
 {
-    return playlist_amount_ex(NULL);
+    return playlist_amount_ex(NULL, 0);
 }
 
 /* Return desired index buffer size for loading a playlist from disk,

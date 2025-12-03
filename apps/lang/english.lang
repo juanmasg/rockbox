@@ -1398,6 +1398,48 @@
   </voice>
 </phrase>
 <phrase>
+  id: LANG_DECADE
+  desc: decade
+  user: core
+  <source>
+    *: "Decade"
+  </source>
+  <dest>
+    *: "Decade"
+  </dest>
+  <voice>
+    *: "Decade"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DURATION
+  desc: duration
+  user: core
+  <source>
+    *: "Duration"
+  </source>
+  <dest>
+    *: "Duration"
+  </dest>
+  <voice>
+    *: "Duration"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_YEARS
+  desc: years
+  user: core
+  <source>
+    *: "Years"
+  </source>
+  <dest>
+    *: "Years"
+  </dest>
+  <voice>
+    *: "Years"
+  </voice>
+</phrase>
+<phrase>
   id: LANG_SCOPE_USES_TAGDB
   desc: scope
   user: core

@@ -114,6 +114,7 @@ struct playlist_viewer {
     const char *title;          /* Playlist Viewer list title                */
     struct playlist_info* playlist; /* Playlist being viewed                 */
     int num_tracks;             /* Number of tracks in playlist              */
+    int avail_tracks;             /* Number of tracks available in playlist */
     int *initial_selection;     /* The initially selected track              */
     int current_playing_track;  /* Index of current playing track            */
     int selected_track;         /* The selected track, relative (first is 0) */
@@ -204,6 +205,7 @@ static void playlist_buffer_load_entries(struct playlist_buffer *pb, int index,
                                          enum direction direction)
 {
     int num_entries = viewer.num_tracks;
+    int avail_entries = viewer.avail_tracks;
     char* p = pb->name_buffer;
     int remaining = pb->buffer_size;
     int i;
@@ -214,10 +216,6 @@ static void playlist_buffer_load_entries(struct playlist_buffer *pb, int index,
 
     for (i = 0; i < num_entries; i++)
     {
-        //if(! (pb->tracks[i].attr & PLAYLIST_ATTR_SKIPPED)){
-        //  continue;
-        //}
-        int len = playlist_entry_load(&(pb->tracks[i]), index, p, remaining);
         if (len < 0)
         {
             /* Out of name buffer space */
@@ -337,6 +335,8 @@ static struct playlist_entry * playlist_buffer_get_track(struct playlist_buffer 
     return &(pb->tracks[buffer_index]);
 }
 
+#define PLAYLIST_SKIPPED 0x10000000
+
 /* Update playlist in case something has changed or forced */
 static bool update_playlist(bool force)
 {
@@ -344,12 +344,14 @@ static bool update_playlist(bool force)
         playlist_get_resume_info(&viewer.current_playing_track);
     else
         viewer.current_playing_track = -1;
-    int nb_tracks = playlist_amount_ex(viewer.playlist);
+    int nb_tracks = playlist_amount_ex(viewer.playlist, 0);
+    int avail_tracks = playlist_amount_ex(viewer.playlist, PLAYLIST_SKIPPED);
 
     if (force || nb_tracks != viewer.num_tracks)
     {
         /* Reload tracks */
         viewer.num_tracks = nb_tracks;
+        viewer.avail_tracks = avail_tracks;
         if (viewer.num_tracks <= 0)
         {
             if (!viewer.playlist)
@@ -520,8 +522,11 @@ static void format_line(struct playlist_entry* track, char* str,
 {
     char *id3viewc = NULL;
     char *skipped = "";
-    if (track->attr & PLAYLIST_ATTR_SKIPPED)
+    if (track->attr & PLAYLIST_ATTR_SKIPPED){
         skipped = "(ERR) ";
+    //    snprintf(str, len, "%s%s", skipped, "");
+    //    return;
+    }
     if (!(track->attr & PLAYLIST_ATTR_RETRIEVE_ID3_ATTEMPTED) &&
         (global_settings.playlist_viewer_track_display ==
             PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE_AND_ALBUM ||
@@ -836,7 +841,7 @@ static enum pv_context_result delete_track(int current_track_index,
     playlist_delete(viewer.playlist, current_track_index);
     if (current_was_playing)
     {
-        if (playlist_amount_ex(viewer.playlist) <= 0)
+        if (playlist_amount_ex(viewer.playlist, 0) <= 0)
             audio_stop();
         else
         {
@@ -1121,7 +1126,7 @@ enum playlist_viewer_result playlist_viewer_ex(const char* filename,
             track = -1;
 
         if (track != viewer.current_playing_track ||
-            playlist_amount_ex(viewer.playlist) != viewer.num_tracks)
+            playlist_amount_ex(viewer.playlist, 0) != viewer.num_tracks)
         {
             /* Playlist has changed (new track started?) */
             if (!update_playlist(false))
@@ -1398,7 +1403,7 @@ bool search_playlist(void)
     if (kbd_input(search_str, sizeof(search_str), NULL) < 0)
         return ret;
     lcd_clear_display();
-    playlist_count = playlist_amount_ex(viewer.playlist);
+    playlist_count = playlist_amount_ex(viewer.playlist, 0);
     cond_talk_ids_fq(LANG_WAIT);
 
     cpu_boost(true);

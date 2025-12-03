@@ -3311,13 +3311,47 @@ int playlist_set_scope(struct playlist_info *playlist)
 
       yesno_pop("Scope set artist or album or year\n");
 #if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE) && defined(HAVE_TC_RAMCACHE)
-//      if (global_settings.scope_uses_tagdb && tagcache_is_usable() && tagcache_is_in_ram()){
-      if (tagcache_is_usable() && tagcache_is_in_ram() && false){
-//          yesno_pop("tagcache usable+ram (but faking it for now to avoid crashing).\n");
-//        struct mp3entry cur_id3, iter_id3;
-//        bool tagcache_ok;
-//        if (tagcache_fill_tags(&cur_id3, cur_info.filename)){
-//          for (int i=0; i<playlist->amount; i++){
+      if (global_settings.scope_uses_tagdb && tagcache_is_usable() && tagcache_is_in_ram()){
+
+          char _msgbuf[256];
+          char _match[256];
+
+          yesno_pop("tagcache usable+ram.\n");
+
+          get_track_filename(playlist, playlist->index, (char*)&pathbuf, MAX_PATH-1);
+          struct mp3entry cur_id3;
+          if (!tagcache_fill_tags(&cur_id3, pathbuf)){
+            yesno_pop("Couldnt retrieve cur id3");
+            //splash(0, "TRUCUTRU");
+            break;
+          }
+
+          if (scope == SCOPE_ARTIST){
+            snprintf(_msgbuf, 255, "Filtering ID3 albumartist %s", cur_id3.albumartist != NULL ? cur_id3.albumartist : cur_id3.artist );
+            yesno_pop(_msgbuf);
+            snprintf(_match, 255, cur_id3.albumartist != NULL ? cur_id3.albumartist : cur_id3.artist);
+          }else if(scope == SCOPE_ALBUM){
+            snprintf(_msgbuf, 255, "Filtering ID3 album %s", cur_id3.album);
+            yesno_pop(_msgbuf);
+            snprintf(_match, 255, cur_id3.album);
+          }else if(scope == SCOPE_YEAR){
+            snprintf(_msgbuf, 255, "Filtering ID3 year %d", cur_id3.year);
+            yesno_pop(_msgbuf);
+            snprintf(_match, 255, "%d", cur_id3.year);
+          }
+
+          for (int i=0; i<playlist->amount; i++){
+            get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
+            if(!tagcache_fill_tags(&cur_id3, pathbuf)){
+              snprintf(_msgbuf, 255, "Couldnt retrieve iter id3 %d", i );
+              yesno_pop(_msgbuf);
+              break;
+            }
+            //TODO: Use tagcache search
+          }
+
+
+          //}
 //            playlist_get_track_info(playlist, i, &iter_info);
 //            //tagcache_ok = tagcache_fill_tags(&iter_id3, iter_info.filename);
 //            //if(!tagcache_ok){
@@ -3354,6 +3388,8 @@ int playlist_set_scope(struct playlist_info *playlist)
           yesno_pop("Not using tagcache (not usable) :-(\n");
         }else if (!tagcache_is_in_ram()){
           yesno_pop("Not using tagcache (not in ram) :-(\n");
+        }else if (!global_settings.scope_uses_tagdb){
+          yesno_pop("Not using tagcache (!scope_uses_tagdb) :-(\n");
         }else{
           yesno_pop("Not using tagcache (not sure why) :-(\n");
         }

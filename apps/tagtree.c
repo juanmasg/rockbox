@@ -2326,6 +2326,7 @@ int tagtree_enter(struct tree_context* c, bool is_visible)
     tree_unlock_cache(c);
     core_unpin(tagtree_handle);
 
+    DEBUGF("tagtree_enter RETURNS %d\n", rc);
     return rc;
 }
 

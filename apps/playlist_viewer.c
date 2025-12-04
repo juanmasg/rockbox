@@ -162,6 +162,7 @@ static int playlist_buffer_get_index(struct playlist_buffer *pb, int index)
                 to the requested track (num_tracks-requested track) */
             buffer_index = pb->first_index+viewer.num_tracks-index;
     }
+    //DEBUGF("playlist_buffer_get_index(index=%d) -> %d\n", index, buffer_index);
     return buffer_index;
 }
 
@@ -214,15 +215,28 @@ static void playlist_buffer_load_entries(struct playlist_buffer *pb, int index,
     if (num_entries > MAX_PLAYLIST_ENTRIES)
         num_entries = MAX_PLAYLIST_ENTRIES;
 
+    DEBUGF("NUM_ENTRIES %d AVAIL_ENTRIES %d\n", num_entries, avail_entries);
+
+    //int j=0;
     for (i = 0; i < num_entries; i++)
     {
         int len = playlist_entry_load(&(pb->tracks[i]), index, p, remaining);
+        DEBUGF("playlist_entry loaded i % 2d, j % 2d, index % 2d -- skip ? %s - %s\n",
+                i, j, index,
+                ((pb->tracks[i].attr & PLAYLIST_ATTR_SKIPPED)) ? " true" : "false",
+                pb->tracks[i].name);
         if (len < 0)
         {
             /* Out of name buffer space */
             num_entries = i;
             break;
         }
+
+        //if ((pb->tracks[j].attr & PLAYLIST_ATTR_SKIPPED) == 0){
+        //  j++;
+        //}else{
+        //  //j++;
+        //}
 
         p += len;
         remaining -= len;
@@ -494,6 +508,7 @@ static bool playlist_viewer_init(struct playlist_viewer * viewer,
 /* Format trackname for display purposes */
 static void format_name(char* dest, const char* src, size_t bufsz)
 {
+  if (src == NULL || dest == NULL){ return ; }
     switch (global_settings.playlist_viewer_track_display)
     {
         case PLAYLIST_VIEWER_ENTRY_SHOW_FILE_NAME:
@@ -528,6 +543,7 @@ static void format_line(struct playlist_entry* track, char* str,
     //    snprintf(str, len, "%s%s", skipped, "");
     //    return;
     }
+    DEBUGF("%s %s %d %d %d\n", skipped, track->name, track->index, track->display_index, track->attr);
     if (!(track->attr & PLAYLIST_ATTR_RETRIEVE_ID3_ATTEMPTED) &&
         (global_settings.playlist_viewer_track_display ==
             PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE_AND_ALBUM ||

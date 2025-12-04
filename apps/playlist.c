@@ -3120,6 +3120,8 @@ int playlist_remove_all_tracks(struct playlist_info *playlist)
 #define MAX_SCOPE_ARTIST_LEN 120
 #define MAX_SCOPE_YEAR_LEN 5
 #define MAX_SCOPE_ALBUM_LEN 120
+#define SCOPE_THRES_DURATION 30
+#define SCOPE_THRES_YEARS 2
 
 struct filename_tags{
   char artist[MAX_SCOPE_ARTIST_LEN];
@@ -3128,6 +3130,8 @@ struct filename_tags{
   size_t artist_len;
   size_t year_len;
   size_t album_len;
+  int year_i;
+  int decade_i;
 };
 
 bool scope_tag_eq(struct filename_tags *src, struct filename_tags *dst){
@@ -3149,6 +3153,11 @@ bool scope_tag_eq(struct filename_tags *src, struct filename_tags *dst){
       _ret_ret = memcmp(src->year, dst->year, src->year_len) == 0;
       DEBUGF("Check year %s vs. year %s == %d\n", src->year, dst->year, _ret_ret);
       return _ret_ret;
+    case SCOPE_DECADE:
+      return src->decade_i == dst->decade_i;
+    case SCOPE_YEARS:
+      return src->year_i > dst->year_i - SCOPE_THRES_YEARS &&
+             src->year_i < dst->year_i + SCOPE_THRES_YEARS;
   }
   return false;
 }
@@ -3229,8 +3238,17 @@ void parse_filepath(char *filename, struct filename_tags *tags){
       tags->year[4] = '\0';
       tags->year_len = 4;
 
+      if (global_settings.scope == SCOPE_DECADE ||
+          global_settings.scope == SCOPE_YEARS){
+            tags->year_i = atoi(tags->year);
+        if (global_settings.scope == SCOPE_DECADE)
+          tags->decade_i = tags->year_i / 10 * 10;
+      }
+
       /* return early if we only need the year */
-      if (global_settings.scope == SCOPE_YEAR){
+      if (global_settings.scope == SCOPE_YEAR || 
+          global_settings.scope == SCOPE_YEARS ||
+          global_settings.scope == SCOPE_DECADE){
         tags->album[0] = '\0';
         return;
       }
@@ -3317,6 +3335,9 @@ int playlist_set_scope(struct playlist_info *playlist)
     case SCOPE_ARTIST:
     case SCOPE_ALBUM:
     case SCOPE_YEAR:
+    case SCOPE_YEARS:
+    case SCOPE_DECADE:
+    case SCOPE_DURATION:
       //DEBUGF("PROCESS SET SCOPE ARTIST OR ALBUM OR YEAR %d use tagdb? %d\n",
       //    scope, global_settings.scope_uses_tagdb);
 

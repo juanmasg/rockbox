@@ -906,6 +906,7 @@ int do_shortcut_menu(void *ignored)
                 break;
                 case SHORTCUT_SETTING_APPLY:
                 {
+                    int flags;
                     bool theme_changed;
                     char *tmp = sc->u.path;
                     for (int i=0; i<sc->setting_count; i++){
@@ -914,12 +915,18 @@ int do_shortcut_menu(void *ignored)
                       DEBUGF("APPLY %s -> %s (%d)\n", sc->setting[i]->cfg_name,
                           tmp, theme_changed);
                       settings_save();
+                      flags |= sc->setting[i]->flags;
                       //apply_new_setting(sc->setting[i]);
                       tmp += strlen(tmp) + 1;
                     }
                     // TODO need to identify if any of the settings produced
                     // theme_changed = true so apply_new_setting calls apply_skins())
-                    apply_new_setting(sc->setting[0]);
+                    for(int i=0; i<sc->setting_count; i++){
+                      if ((sc->setting[i]->flags & (F_THEMESETTING|F_NEEDAPPLY)) == (F_THEMESETTING|F_NEEDAPPLY)){
+                        apply_new_setting(sc->setting[i]);
+                        break;
+                      }
+                    }
                     break;
                 }
                 case SHORTCUT_SETTING:

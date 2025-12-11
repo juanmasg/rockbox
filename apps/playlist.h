@@ -122,7 +122,7 @@ void playlist_shutdown(void);
 int playlist_create(const char *dir, const char *file);
 int playlist_resume(void);
 int playlist_shuffle(int random_seed, int start_index);
-int playlist_set_scope(struct playlist_info *playlist);
+int playlist_set_scope(struct playlist_info *playlist, bool interactive);
 unsigned int playlist_get_filename_crc32(struct playlist_info *playlist,
                                          int index);
 void playlist_resume_track(int start_index, unsigned int crc,

@@ -3342,6 +3342,11 @@ int playlist_set_scope(struct playlist_info *playlist)
 
   cpu_boost(true);
 
+  bool disable_shuffle = false;
+  if (scope != SCOPE_ALL && global_settings.playlist_shuffle){
+    disable_shuffle = yesno_pop("Disable shuffle?");
+  }
+
   switch(scope)
   {
     case SCOPE_ALL:
@@ -3515,6 +3520,13 @@ int playlist_set_scope(struct playlist_info *playlist)
   cpu_boost(false);
 
   DEBUGF("CPU unboosted\n");
+
+  if(disable_shuffle){
+    //playlist_sort(&current_playlist, true);
+    bool theme_changed;
+    string_to_cfg("shuffle", "off", &theme_changed);
+    DEBUGF("THEME CHANGED %d\n", theme_changed);
+  }
 
   if (audio_status() & AUDIO_STATUS_PLAY && playlist->started){
     audio_flush_and_reload_tracks();

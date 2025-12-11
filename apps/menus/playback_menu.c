@@ -90,10 +90,7 @@ MENUITEM_SETTING(fade_on_stop, &global_settings.fade_on_stop, NULL);
 MENUITEM_SETTING(single_mode, &global_settings.single_mode, NULL);
 MENUITEM_SETTING(party_mode, &global_settings.party_mode, NULL);
 MENUITEM_SETTING(scope, &global_settings.scope, NULL);
-
-#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE)
 MENUITEM_SETTING(scope_uses_tagdb, &global_settings.scope_uses_tagdb, NULL);
-#endif
 
 #ifdef HAVE_CROSSFADE
 /* crossfade submenu */
@@ -190,7 +187,7 @@ MENUITEM_SETTING(playback_log, &global_settings.playback_log, NULL);
 MAKE_MENU(playback_settings,ID2P(LANG_PLAYBACK),0,
           Icon_Playback_menu,
           &shuffle_item, &repeat_mode, &scope,
-#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE)
+#if defined(HAVE_TAGCACHE)
           &scope_uses_tagdb,
 #endif
           &play_selected,

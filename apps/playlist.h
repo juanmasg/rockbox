@@ -103,6 +103,7 @@ struct playlist_track_info
     int  attr;               /* playlist attributes for track       */
     int  index;              /* index of track in playlist          */
     int  display_index;      /* index of track for display          */
+    int  tagcache_idx;       /* real index in the tagcache */
 };
 
 struct playlist_insert_context {

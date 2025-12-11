@@ -140,28 +140,28 @@ static int avail_map_handle = -1;
 static int avail_map_count = 0;
 static bool have_unavail = false;
 
-static int get_avail_real_index(int selected_item){
-  if (avail_map && avail_map_count < viewer.num_tracks){
-    DEBUGF("REALINDEX Remapped %d to %d\n", selected_item, avail_map[selected_item]);
-    return avail_map[selected_item];
-  }
-    DEBUGF("REALINDEX Not remapped %d\n", selected_item);
-  return selected_item;
-}
-
-static int get_avail_index_real_position(int index){
-  if (avail_map && avail_map_count  < viewer.num_tracks){
-    for (int i=0; i<avail_map_count; i++){
-      if (avail_map[i] == index){
-        DEBUGF("REALINDEX mapped back index %d to selected_item %d\n", index, i);
-        return i;
-      }
-    }
-  }
-  DEBUGF("REALINDEX Not mapped back index %d\n", index);
-  return index;
-
-}
+//static int get_avail_real_index(int selected_item){
+//  if (avail_map && avail_map_count < viewer.num_tracks){
+//    DEBUGF("REALINDEX Remapped %d to %d\n", selected_item, avail_map[selected_item]);
+//    return avail_map[selected_item];
+//  }
+//    DEBUGF("REALINDEX Not remapped %d\n", selected_item);
+//  return selected_item;
+//}
+//
+//static int get_avail_index_real_position(int index){
+//  if (avail_map && avail_map_count  < viewer.num_tracks){
+//    for (int i=0; i<avail_map_count; i++){
+//      if (avail_map[i] == index){
+//        DEBUGF("REALINDEX mapped back index %d to selected_item %d\n", index, i);
+//        return i;
+//      }
+//    }
+//  }
+//  DEBUGF("REALINDEX Not mapped back index %d\n", index);
+//  return index;
+//
+//}
 
 static void playlist_buffer_init(struct playlist_buffer *pb, char *names_buffer,
                                  int names_buffer_size)
@@ -234,7 +234,7 @@ static void playlist_buffer_load_entries(struct playlist_buffer *pb, int index,
                                          enum direction direction)
 {
     int num_entries = viewer.num_tracks;
-    int avail_entries = viewer.avail_tracks;
+    //int avail_entries = viewer.avail_tracks;
     char* p = pb->name_buffer;
     int remaining = pb->buffer_size;
     int i;
@@ -254,15 +254,15 @@ static void playlist_buffer_load_entries(struct playlist_buffer *pb, int index,
     avail_map_handle = core_alloc(sizeof(int) * num_entries);
     avail_map = core_get_data(avail_map_handle);
 
-    DEBUGF("NUM_ENTRIES %d AVAIL_ENTRIES %d\n", num_entries, avail_entries);
+    //DEBUGF("NUM_ENTRIES %d AVAIL_ENTRIES %d\n", num_entries, avail_entries);
 
     for (i = 0; i < num_entries; i++)
     {
         int len = playlist_entry_load(&(pb->tracks[i]), index, p, remaining);
-        DEBUGF("playlist_entry loaded i % 2d, index % 2d -- skip ? %s - %s\n",
-                i, index,
-                ((pb->tracks[i].attr & PLAYLIST_ATTR_SKIPPED)) ? " true" : "false",
-                pb->tracks[i].name);
+        //DEBUGF("playlist_entry loaded i % 2d, index % 2d -- skip ? %s - %s\n",
+        //        i, index,
+        //        ((pb->tracks[i].attr & PLAYLIST_ATTR_SKIPPED)) ? " true" : "false",
+        //        pb->tracks[i].name);
         if (len < 0)
         {
             /* Out of name buffer space */
@@ -519,7 +519,6 @@ static bool playlist_viewer_init(struct playlist_viewer * viewer,
         viewer->playlist = playlist_load(dir, file,
                                          index_buffer, index_buffer_size,
                                          buffer, buffer_size);
-
         /* Merge separated dir and filename again */
         if (temp_ptr)
             *temp_ptr = '/';
@@ -581,7 +580,7 @@ static void format_line(struct playlist_entry* track, char* str,
     //    snprintf(str, len, "%s%s", skipped, "");
     //    return;
     }
-    DEBUGF("%s %s %d %d %d\n", skipped, track->name, track->index, track->display_index, track->attr);
+    //DEBUGF("%s %s %d %d %d\n", skipped, track->name, track->index, track->display_index, track->attr);
     if (!(track->attr & PLAYLIST_ATTR_RETRIEVE_ID3_ATTEMPTED) &&
         (global_settings.playlist_viewer_track_display ==
             PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE_AND_ALBUM ||

@@ -1655,6 +1655,7 @@ static int retrieve_entries(struct tree_context *c, int offset, bool init)
         }
         else
         {
+            DEBUGF("tagorder[%d] = %d result_seek[%d] = %d\n", i, csi->tagorder[i], i, csi->result_seek[i]);
             tagcache_search_add_filter(&tcs, csi->tagorder[i],
                                        csi->result_seek[i]);
         }

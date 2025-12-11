@@ -788,8 +788,6 @@ static void repeat_mode_callback(int repeat)
 static void scope_callback(int scope)
 {
   struct playlist_info *playlist = playlist_get_current();
-  //playlist_set_scope(playlist);
-  //(void)scope;
   if (playlist->started)
   {
     if ((audio_status() & AUDIO_STATUS_PLAY) == AUDIO_STATUS_PLAY)

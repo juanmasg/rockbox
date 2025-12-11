@@ -988,6 +988,7 @@ static int find_index(const char *filename)
 
 bool tagcache_find_index(struct tagcache_search *tcs, const char *filename)
 {
+    //DEBUGF("tagcache_find_index(filename=%s)\n", filename);
     /* NOTE: on ret==true you need to call tagcache_search_finish(tcs) yourself */
     int idx_id;
 
@@ -1003,6 +1004,8 @@ bool tagcache_find_index(struct tagcache_search *tcs, const char *filename)
 
     tcs->entry_count = 0;
     tcs->idx_id = idx_id;
+
+    //DEBUGF("tagcache_find_index return true %d\n", idx_id);
 
     return true;
 }
@@ -1110,6 +1113,7 @@ static bool write_index(int masterfd, int idxid, struct index_entry *idx)
 
 static bool open_files(struct tagcache_search *tcs, int tag)
 {
+    //DEBUGF("tagcache.open_files(tag=%d)\n", tag);
     if (tcs->idxfd[tag] < 0)
     {
         char fname[MAX_PATH];
@@ -1747,6 +1751,7 @@ static bool build_lookup_list(struct tagcache_search *tcs)
 
 bool tagcache_search(struct tagcache_search *tcs, int tag)
 {
+    //DEBUGF("-------------------- tagcache_search(tag=%d)\n", tag);
     /* NOTE: call tagcache_search_finish(&tcs) when finished or BAD things may happen (TM) */
     struct tagcache_header tag_hdr;
     struct master_header   master_hdr;
@@ -1836,6 +1841,9 @@ bool tagcache_search_add_filter(struct tagcache_search *tcs,
 bool tagcache_search_add_clause(struct tagcache_search *tcs,
                                 struct tagcache_search_clause *clause)
 {
+    //DEBUGF("tagcache_searc_add_clause(tag=%d, type=%d, numeric=%d, source=%d, numeric_data=%ld, str=%s)\n",
+    //    clause->tag, clause->type, clause->numeric, clause->source, clause->numeric_data, clause->str);
+
     int i;
     int clause_count = tcs->clause_count;
 
@@ -2028,11 +2036,29 @@ static bool get_next(struct tagcache_search *tcs, bool is_numeric, char *buf, lo
 
 bool tagcache_get_next(struct tagcache_search *tcs, char *buf, long size)
 {
+
+    int ii;
+    //DEBUGF("tagcache.c tagcache_get_next\n");
+    //DEBUGF("clause count %d\n", tcs->clause_count);
+    if (tcs->clause_count > 0 ){
+      for (ii=0; ii<tcs->clause_count; ii++){
+        //if (tcs->clause[ii]){
+        //  DEBUGF("clause[%d]{tag=%d, type=%d, numeric=%d, source=%d, numeric_data=%ld, str=%s}\n", ii, 
+        //  tcs->clause[ii]->tag, tcs->clause[ii]->type, tcs->clause[ii]->numeric,
+        //  tcs->clause[ii]->source, tcs->clause[ii]->numeric_data,
+        //  tcs->clause[ii]->str ? tcs->clause[ii]->str : "<empty string>");
+        //}else{
+        //  DEBUGF("clause is NULL!\n");
+        //}
+      
+      }
+    }
     if (tcs->valid && tagcache_is_usable())
     {
         bool is_numeric = TAGCACHE_IS_NUMERIC(tcs->type);
         while (get_next(tcs, is_numeric, buf, size))
         {
+            //DEBUGF("call get_next()\n");
             if (tcs->result_len > 1)
                 return true;
         }
@@ -2059,6 +2085,7 @@ bool tagcache_retrieve(struct tagcache_search *tcs, int idxid,
 
 void tagcache_search_finish(struct tagcache_search *tcs)
 {
+    DEBUGF("____________________________tagcache_search_finish()\n");
     int i;
 
     if (!tcs->initialized)

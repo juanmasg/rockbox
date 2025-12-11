@@ -238,6 +238,11 @@ static void notify_control_access_error(void) {
 }
 #endif
 
+
+#define MAX_FILES_IN_PLAYLIST_MAP 20000
+static int playlist_tagcache_index_map[MAX_FILES_IN_PLAYLIST_MAP];
+
+
 /*
  * Display buffer full message
  */
@@ -497,6 +502,8 @@ static void empty_playlist_unlocked(struct playlist_info* playlist, bool resume)
     playlist->last_insert_pos = -1;
 
     playlist->started = false;
+
+    memset(&playlist_tagcache_index_map, 0, MAX_FILES_IN_PLAYLIST_MAP*sizeof(int));
 
     if (!resume && playlist == &current_playlist)
     {
@@ -762,6 +769,7 @@ static int add_indices_to_playlist(struct playlist_info* playlist,
                     }
 
                     /* Store a new entry */
+                    DEBUGF("Add indice %d %d+%d=%d\n", playlist->amount, i, count, i+count);
                     playlist->indices[ playlist->amount ] = i+count;
                     dc_init_filerefs(playlist, playlist->amount, 1);
                     playlist->amount++;
@@ -1065,6 +1073,9 @@ static int get_track_filename(struct playlist_info* playlist, int index,
 
     bool control_file = playlist->indices[index] & PLAYLIST_INSERT_TYPE_MASK;
     unsigned long seek = playlist->indices[index] & PLAYLIST_SEEK_MASK;
+
+    //DEBUGF("get_track_filename(index=%d)\n\tcontrol_file %d seek %ld\n",
+    //    index, control_file, seek);
 
 #ifdef HAVE_DIRCACHE
     if (playlist->dcfrefs_handle)
@@ -1940,6 +1951,8 @@ static struct buflib_callbacks ops = {
 /*
  * Initialize playlist entries at startup
  */
+
+// TODO: use global_settings.max_files_in_playlist
 void playlist_init(void)
 {
     int handle;
@@ -2052,10 +2065,24 @@ size_t playlist_get_index_bufsz(size_t max_sz)
  *
  * The temp_buffer (if not NULL) is used as a scratchpad when loading indices.
  */
+
+struct playlist_info* playlist_load_scope(const char* dir, const char* file,
+                                    void* index_buffer, int index_buffer_size,
+                                    void* temp_buffer, int temp_buffer_size)
+{
+  return NULL;
+}
+
 struct playlist_info* playlist_load(const char* dir, const char* file,
                                     void* index_buffer, int index_buffer_size,
                                     void* temp_buffer, int temp_buffer_size)
 {
+    DEBUGF("playlist_load(dir=%s, file=%s)\n", dir, file);
+    if (index_buffer){
+      DEBUGF("HAVE index_buffer\n");
+    }else{
+      DEBUGF("NO index_buffer\n");
+    }
     struct playlist_info* playlist = &on_disk_playlist;
     if (index_buffer)
     {
@@ -2657,6 +2684,7 @@ int playlist_insert_track(struct playlist_info* playlist, const char *filename,
                           int position, bool queue, bool sync)
 {
     int result;
+    int tagcache_idx;
 
     if (!playlist)
         playlist = &current_playlist;
@@ -2672,6 +2700,9 @@ int playlist_insert_track(struct playlist_info* playlist, const char *filename,
 
     result = add_track_to_playlist_unlocked(playlist, filename,
                                             position, queue, -1);
+
+    DEBUGF("playlist_insert_track(filename=%s, position=%d, queue=%d, sync=%d\n",
+        filename, position, queue, sync);
 
     /* Check if we want manually sync later. For example when adding
      * bunch of files from tagcache, syncing after every file wouldn't be
@@ -3123,6 +3154,11 @@ int playlist_remove_all_tracks(struct playlist_info *playlist)
 #define SCOPE_THRES_DURATION 30
 #define SCOPE_THRES_YEARS 2
 
+#define MAX_SCOPE_MATCHED_INDEXES 10000
+
+bool scope_matched_indexes[MAX_SCOPE_MATCHED_INDEXES];
+bool scope_matched_filepaths[MAX_SCOPE_MATCHED_INDEXES];
+
 struct filename_tags{
   char artist[MAX_SCOPE_ARTIST_LEN];
   char year[MAX_SCOPE_YEAR_LEN];
@@ -3279,57 +3315,57 @@ void parse_filepath(char *filename, struct filename_tags *tags){
   }
 }
 
+char _msgbuf[256];
+
+void scope_progress(int cur, int end){
+  snprintf(_msgbuf, 255, "Progressing % 3d%%...", cur*100/end);
+  splash_progress(cur, end, _msgbuf);
+}
+
 int playlist_set_scope(struct playlist_info *playlist)
 {
   int scope = global_settings.scope;
-  //struct playlist_track_info cur_info, iter_info;
   char pathbuf[MAX_PATH];
 
   struct filename_tags ref_tags;
-  struct str_and_len ref_dir;
+  struct str_and_len ref_dir, iter_dir;
 
-  //playlist_get_track_info(playlist, playlist->index, &cur_info);
   get_track_filename(playlist, playlist->index, (char*)&pathbuf, MAX_PATH-1);
   get_dirname_from_path((char*)&pathbuf, &ref_dir);
   parse_filepath((char*)&pathbuf, &ref_tags);
 
-  //dc_thread_stop(playlist);
-  //playlist_write_lock(playlist);
-  //check_control(playlist);
+  int progress_every = playlist->amount / 10;
 
   cpu_boost(true);
 
   switch(scope)
   {
     case SCOPE_ALL:
-      DEBUGF("PROCESS SET SCOPE ALL\n");
-      yesno_pop("Scope set all\n");
       for (int i=0; i<playlist->amount; i++){
         playlist->indices[i] &= ~PLAYLIST_SKIPPED;
       }
+      splash(HZ/2, "Scope set to \"all\"");
       break;
     case SCOPE_DIRECTORY:
-      DEBUGF("PROCESS SET SCOPE DIR\n");
-      yesno_pop("Scope set DIR\n");
-      struct str_and_len iter_dir;
 
       for (int i=0; i<playlist->amount; i++){
         // Skip the current one used as reference
         if (i == playlist->index){
           continue;
         }
+        if (i % progress_every == 0){
+          scope_progress(i, playlist->amount);
+        }
         get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
         get_dirname_from_path((char*)&pathbuf, &iter_dir);
         if (ref_dir.namelen != iter_dir.namelen ||
             memcmp(ref_dir.name, iter_dir.name, ref_dir.namelen) != 0){
-              DEBUGF("(ERR) \"%s\" matches current \"%s\" %d %d\n",
-                  iter_dir.name, ref_dir.name, ref_dir.namelen, iter_dir.namelen);
               playlist->indices[i] |= PLAYLIST_SKIPPED;
         }else{
-          DEBUGF("OK \"%s\" matches current \"%s\"\n", iter_dir.name, ref_dir.name);
           playlist->indices[i] &= ~PLAYLIST_SKIPPED;
         }
       }
+      splash(HZ/2, "Scope set to \"directory\"");
       break;
 
     case SCOPE_ARTIST:
@@ -3338,82 +3374,94 @@ int playlist_set_scope(struct playlist_info *playlist)
     case SCOPE_YEARS:
     case SCOPE_DECADE:
     case SCOPE_DURATION:
-      //DEBUGF("PROCESS SET SCOPE ARTIST OR ALBUM OR YEAR %d use tagdb? %d\n",
-      //    scope, global_settings.scope_uses_tagdb);
 
-      yesno_pop("Scope set artist or album or year\n");
-#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE) && defined(HAVE_TC_RAMCACHE)
-      if (global_settings.scope_uses_tagdb && tagcache_is_usable() && tagcache_is_in_ram()){
-
-          char _msgbuf[256];
-          char _match[256];
-
+#if defined(HAVE_TAGCACHE) //&& defined(HAVE_TC_RAMCACHE)
+      if (global_settings.scope_uses_tagdb &&
+          tagcache_is_usable() && tagcache_is_in_ram()){
+          struct mp3entry *scope_id3;
+          struct tagcache_search scope_tcs;
+          struct tagcache_search_clause scope_cl;
+          //struct tagcache_seeklist_entry *scope_seek;
+          char scope_track_buffer[TAG_MAXLEN];
+          memset(&scope_matched_indexes, 0, MAX_SCOPE_MATCHED_INDEXES*sizeof(bool));
           yesno_pop("tagcache usable+ram.\n");
 
-          get_track_filename(playlist, playlist->index, (char*)&pathbuf, MAX_PATH-1);
-          struct mp3entry cur_id3;
-          if (!tagcache_fill_tags(&cur_id3, pathbuf)){
-            yesno_pop("Couldnt retrieve cur id3");
-            //splash(0, "TRUCUTRU");
-            break;
-          }
+          scope_id3 = audio_current_track();
+
+          DEBUGF("audio_current_track artist %s album %s track %s index %d tagcache_idx %ld\n",
+              scope_id3->artist, scope_id3->album, scope_id3->title, scope_id3->index, scope_id3->tagcache_idx);
+
+          scope_cl.source = 1;
+          scope_cl.type = clause_is;
+          scope_cl.numeric = false;
+          scope_cl.numeric_data = 0;
+
 
           if (scope == SCOPE_ARTIST){
-            snprintf(_msgbuf, 255, "Filtering ID3 albumartist %s", cur_id3.albumartist != NULL ? cur_id3.albumartist : cur_id3.artist );
-            yesno_pop(_msgbuf);
-            snprintf(_match, 255, cur_id3.albumartist != NULL ? cur_id3.albumartist : cur_id3.artist);
-          }else if(scope == SCOPE_ALBUM){
-            snprintf(_msgbuf, 255, "Filtering ID3 album %s", cur_id3.album);
-            yesno_pop(_msgbuf);
-            snprintf(_match, 255, cur_id3.album);
-          }else if(scope == SCOPE_YEAR){
-            snprintf(_msgbuf, 255, "Filtering ID3 year %d", cur_id3.year);
-            yesno_pop(_msgbuf);
-            snprintf(_match, 255, "%d", cur_id3.year);
+            scope_cl.tag = tag_virt_canonicalartist;
+            scope_cl.str = scope_id3->artist;
+          }else if (scope == SCOPE_ALBUM){
+            scope_cl.tag = tag_album;
+            scope_cl.str = scope_id3->album;
+          }else if (scope == SCOPE_YEAR){
+            scope_cl.tag = tag_year;
+            scope_cl.numeric = true;
+            scope_cl.numeric_data = scope_id3->year;
+          }else if (scope == SCOPE_DECADE){
+            //scope_cl.tag = tag_year;
+            //scope_cl.numeric = true;
+            //scope_cl.numeric_data = 
+          }else{
+            tagcache_search_finish(&scope_tcs);
+            return 0;
           }
+
+          if (!tagcache_search(&scope_tcs, tag_filename)){
+            yesno_pop("Failed to initialize tagcache search");
+            return 0;
+          } 
+
+          if (!tagcache_search_add_clause(&scope_tcs, &scope_cl)){
+            snprintf(_msgbuf, 255, "Couldnt add clause");
+            yesno_pop(_msgbuf);
+          }
+
+          splash_progress(0, playlist->amount, "Getting matching tracks from search...");
+          while(tagcache_get_next(&scope_tcs, scope_track_buffer, sizeof(scope_track_buffer))){
+              DEBUGF("got next match idx_id %d seek %d - %s \n",
+                  scope_tcs.idx_id, scope_tcs.result_seek, scope_track_buffer);
+
+              scope_matched_indexes[scope_tcs.idx_id] = true;
+          }
+
+          tagcache_search_finish(&scope_tcs);
 
           for (int i=0; i<playlist->amount; i++){
-            get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
-            if(!tagcache_fill_tags(&cur_id3, pathbuf)){
-              snprintf(_msgbuf, 255, "Couldnt retrieve iter id3 %d", i );
-              yesno_pop(_msgbuf);
-              break;
+            if (i % progress_every == 0){
+              scope_progress(i, playlist->amount);
             }
-            //TODO: Use tagcache search
+            if (scope_matched_indexes[playlist_tagcache_index_map[i]]){
+              DEBUGF("MATCH! found index %d %d\n", i, playlist_tagcache_index_map[i]);
+              playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+            }else{
+              DEBUGF("SKIP!!! index %d %d\n", i, playlist_tagcache_index_map[i]);
+              playlist->indices[i] |= PLAYLIST_SKIPPED;
+            }
+            //get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
+            //int indice = playlist->indices[i];
+            //indice &= PLAYLIST_SEEK_MASK;
+            //DEBUGF("playlist indice %d - %s \n", indice, pathbuf);
+            //if(tagcache_find_index(&scope_tcs, (char*)&pathbuf)){
+            //  if (scope_matched_indexes[scope_tcs.idx_id]){
+            //    //DEBUGF("MATCH! found index %d for %s\n", scope_tcs.idx_id, pathbuf);
+            //    playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+            //  }else{
+            //    //DEBUGF("SKIP!! found index %d for %s\n", scope_tcs.idx_id, pathbuf);
+            //    playlist->indices[i] |= PLAYLIST_SKIPPED;
+            //  }
+            //}
           }
 
-
-          //}
-//            playlist_get_track_info(playlist, i, &iter_info);
-//            //tagcache_ok = tagcache_fill_tags(&iter_id3, iter_info.filename);
-//            //if(!tagcache_ok){
-//            //  yesno_pop("tagcache_fill_tags() NOT OK. Aborting.");
-//            //  break;
-//            //}
-//
-//            //char *artist = get_tag_string(playlist->indices[i], tag_artist);
-//            //if (artist == NULL){
-//            //  yesno_pop("get_tag_string(artist) is NULL!. Aborting");
-//            //  break;
-//            //}
-//            /* crashes if uncomment this block even if not setting scope artist/album/year (!?!?). */
-////            ////char *artist = get_tag_string(playlist->indices[i], tag_artist);
-////            //bool ret = tagcache_fill_tags(&iter_id3, iter_info.filename);
-////            //logf("Bool ret returns: %d\n", ret);
-////            //if (ret){
-////            //  if (strcmp(cur_id3.artist, iter_id3.artist) == 0){
-////            //    playlist->indices[i] &= ~PLAYLIST_SKIPPED;
-////            //  }else{
-////            //    playlist->indices[i] |= PLAYLIST_SKIPPED;
-////            //  }
-////            //}else{
-////            //  logf("TAGCACHE Returned false.\n");
-////            //  // TODO: fallback to path parsing.
-////            //}
-////            //break;
-//          }
-//        }
-//
       }else{ /* tagcache_is_usable() && tagcache_is_in_ram() */
 #endif
         if (!tagcache_is_usable()){
@@ -3430,23 +3478,24 @@ int playlist_set_scope(struct playlist_info *playlist)
 
         /* Path parsing based match */
         for (int i=0; i<playlist->amount; i++){
+          if (i % (playlist->amount / 10) == 0){
+            scope_progress(i, playlist->amount);
+          }
           get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
           parse_filepath((char*)&pathbuf, &iter_tags);
           if (scope_tag_eq(&ref_tags, &iter_tags)){
-            DEBUGF("TAG MATCH!\n");
             playlist->indices[i] &= ~PLAYLIST_SKIPPED;
           }else{
             playlist->indices[i] |= PLAYLIST_SKIPPED;
-            DEBUGF("NO MATCH!\n");
           }
         }
 
-#if defined(HAVE_TAGCACHE) && defined(HAVE_DIRCACHE) && defined(HAVE_TC_RAMCACHE)
+#if defined(HAVE_TAGCACHE)
       } /* global_settings.scope_uses_tagdb */
 #endif
       break;
     case SCOPE_RANDOM:
-      DEBUGF("PROCESS SET SCOPE RANDOM\n");
+      //DEBUGF("PROCESS SET SCOPE RANDOM\n");
       srand(current_tick);
       for (int i=0; i<playlist->amount; i++){
         if (rand() % 5 == 0){
@@ -3469,9 +3518,7 @@ int playlist_set_scope(struct playlist_info *playlist)
 
   DEBUGF("Audio flushed and tracks reloaded\n");
 
-  //playlist_write_unlock(playlist);
   DEBUGF("UNLOCKED!\n");
-  //dc_thread_start(playlist, true);
   DEBUGF("DC thread started\n");
 
   return 0;
@@ -3954,6 +4001,8 @@ void playlist_resume_track(int start_index, unsigned int crc,
  */
 int playlist_set_current(struct playlist_info* playlist)
 {
+
+    DEBUGF("PLAYLIST SET CURRENT\n");
     int result = -1;
 
     if (!playlist || (check_control(playlist) < 0))
@@ -4100,6 +4149,7 @@ int playlist_sort(struct playlist_info* playlist, bool start_current)
 void playlist_start(int start_index, unsigned long elapsed,
                     unsigned long offset)
 {
+    DEBUGF("PLAYLIST START!!!!!!!\n");
     struct playlist_info* playlist = &current_playlist;
 
     playlist_write_lock(playlist);
@@ -4113,6 +4163,19 @@ void playlist_start(int start_index, unsigned long elapsed,
 
     audio_play(elapsed, offset);
     audio_resume();
+
+
+    if (global_settings.scope_uses_tagdb){
+      struct tagcache_search tcs;
+      char pathbuf[MAX_PATH];
+      DEBUGF("PLAYLIST->AMOUNT %d\n", playlist->amount);
+      for (int i=0; i<playlist->amount; i++){
+        DEBUGF("I %d\n", i);
+        get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
+        tagcache_find_index(&tcs, (char*)pathbuf);
+        playlist_tagcache_index_map[i] = tcs.idx_id;
+      }
+    }
 }
 
 void playlist_sync(struct playlist_info* playlist)

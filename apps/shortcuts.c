@@ -491,10 +491,6 @@ static int readline_cb(int n, char *buf, void *parameters)
             //            &shortcut_group_item);
         
         }
-        else if (nm_op == 6) /*multi*/
-        {
-          strmemcpy(sc->multi, value, MAX_SHORTCUT_NAME);
-        }
     }
     return 0;
 }

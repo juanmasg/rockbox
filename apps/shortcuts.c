@@ -53,6 +53,9 @@
 #define MAX_SHORTCUT_NAME 64
 #define SHORTCUTS_HDR "[shortcut]"
 #define SHORTCUTS_FILENAME ROCKBOX_DIR "/shortcuts.txt"
+
+#define MAX_SETTINGS_PER_SC 24
+
 static const char * const type_strings[SHORTCUT_TYPE_COUNT] = {
     [SHORTCUT_SETTING] = "setting",
     [SHORTCUT_SETTING_APPLY] = "apply",
@@ -74,7 +77,8 @@ struct shortcut {
     char name[MAX_SHORTCUT_NAME];
     char group[MAX_SHORTCUT_NAME];
     char talk_clip[MAX_PATH];
-    const struct settings_list *setting;
+    const struct settings_list *setting[MAX_SETTINGS_PER_SC];
+    int setting_count;
     union {
         char path[MAX_PATH];
         struct {
@@ -84,6 +88,8 @@ struct shortcut {
             int sleep_timeout;
         } timedata;
     } u;
+
+    struct shortcut *next;
 };
 
 #define SHORTCUTS_PER_HANDLE 4
@@ -219,7 +225,7 @@ static bool verify_shortcut(struct shortcut* sc)
             return sc->u.path[0] != '\0';
         case SHORTCUT_SETTING_APPLY:
         case SHORTCUT_SETTING:
-            return sc->setting != NULL;
+            return true; //sc->setting != NULL; FIXME
         case SHORTCUT_GROUP:
             return sc->name[0] != '\0';
         case SHORTCUT_FUNCTION:
@@ -287,11 +293,11 @@ static void shortcuts_ata_idle_callback(void)
         }
         else if (sc->type == SHORTCUT_SETTING_APPLY)
         {
-            fdprintf(fd, "%s: %s", sc->setting->cfg_name, sc->u.path);
+            fdprintf(fd, "%s: %s", sc->setting[0]->cfg_name, sc->u.path);
         }
         else if (sc->type == SHORTCUT_SETTING)
         {
-            write(fd, sc->setting->cfg_name, strlen(sc->setting->cfg_name));
+            write(fd, sc->setting[0]->cfg_name, strlen(sc->setting[0]->cfg_name));
         }
         else
             write(fd, sc->u.path, strlen(sc->u.path));
@@ -322,9 +328,10 @@ void shortcuts_add(enum shortcut_type type, const char* value)
     sc->type = type;
     if (type == SHORTCUT_SETTING || type == SHORTCUT_SETTING_APPLY)
     {
-        sc->setting = (void*)value;
+        sc->setting[0] = (void*)value;
         /* write the current value, will be ignored for SHORTCUT_SETTING */
-        cfg_to_string(sc->setting, sc->u.path,  sizeof(sc->u.path));
+        cfg_to_string(sc->setting[0], sc->u.path,  sizeof(sc->u.path));
+        sc->setting_count++;
     }
     else
         strmemccpy(sc->u.path, value, MAX_PATH);
@@ -415,18 +422,24 @@ static int readline_cb(int n, char *buf, void *parameters)
                 }
                 case SHORTCUT_SETTING_APPLY:
                 case SHORTCUT_SETTING:
-                    DEBUGF("Shortcut setting name %s value %s\n", name, value);
                     /* can handle 'name: value' pair for either type */
                     if (settings_parseline(value, &name, &value))
                     {
-                        sc->setting = find_setting_by_cfgname(name);
-                        strmemccpy(sc->u.path, value, MAX_PATH);
+                        char *tmp = (char*)(sc->u.path);
+
+                        for (int i=0; i<sc->setting_count; i++){
+                          tmp += strlen(tmp) + 1;
+                        }
+                        sc->setting[sc->setting_count++] = find_setting_by_cfgname(name);
+                        strmemccpy(tmp, value, MAX_PATH);
+
                     }
                     else /* force SHORTCUT_SETTING, no 'name: value' pair */
                     {
                         sc->type = SHORTCUT_SETTING;
-                        sc->setting = find_setting_by_cfgname(value);
+                        sc->setting[sc->setting_count++] = find_setting_by_cfgname(value);
                     }
+
                     break;
                 case SHORTCUT_TIME:
 #if CONFIG_RTC
@@ -478,6 +491,10 @@ static int readline_cb(int n, char *buf, void *parameters)
             //            &shortcut_group_item);
         
         }
+        else if (nm_op == 6) /*multi*/
+        {
+          strmemcpy(sc->multi, value, MAX_SHORTCUT_NAME);
+        }
     }
     return 0;
 }
@@ -524,18 +541,19 @@ static const char * shortcut_menu_get_name(int selected_item, void * data,
 
     if (sc->type == SHORTCUT_SETTING && sc->name[0] == '\0'){
         char bool_value[4];
-        if ((sc->setting->flags & F_T_MASK) == F_T_BOOL){
-         cfg_to_string(sc->setting, (char*)&bool_value, 4);
+        ///// FIXME ////
+        if ((sc->setting[0]->flags & F_T_MASK) == F_T_BOOL){
+         cfg_to_string(sc->setting[0], (char*)&bool_value, 4);
          snprintf(buffer, buffer_len, "%s (%s)",
-          P2STR(ID2P(sc->setting->lang_id)), bool_value);
+          P2STR(ID2P(sc->setting[0]->lang_id)), bool_value);
           return buffer;
         }
-        return P2STR(ID2P(sc->setting->lang_id));
+        return P2STR(ID2P(sc->setting[0]->lang_id));
 
     }else if (sc->type == SHORTCUT_SETTING_APPLY && sc->name[0] == '\0')
     {
         snprintf(buffer, buffer_len, "%s set \"%s\"",
-                 P2STR(ID2P(sc->setting->lang_id)), sc->u.path);
+                 P2STR(ID2P(sc->setting[0]->lang_id)), sc->u.path);
         return buffer;
     }
     else if (sc->type == SHORTCUT_SEPARATOR)
@@ -654,7 +672,8 @@ static int shortcut_menu_speak_item(int selected_item, void * data)
                 break;
             case SHORTCUT_SETTING_APPLY:
             case SHORTCUT_SETTING:
-                talk_id(sc->setting->lang_id, false);
+                // FIXME
+                talk_id(sc->setting[0]->lang_id, false);
                 if (sc->type == SHORTCUT_SETTING_APPLY)
                     talk_spell(sc->u.path, true);
                 break;
@@ -892,16 +911,26 @@ int do_shortcut_menu(void *ignored)
                 case SHORTCUT_SETTING_APPLY:
                 {
                     bool theme_changed;
-                    string_to_cfg(sc->setting->cfg_name, sc->u.path, &theme_changed);
-                    settings_save();
-                    apply_new_setting(sc->setting);
+                    char *tmp = sc->u.path;
+                    for (int i=0; i<sc->setting_count; i++){
+                      string_to_cfg(sc->setting[i]->cfg_name, tmp, &theme_changed);
+
+                      DEBUGF("APPLY %s -> %s (%d)\n", sc->setting[i]->cfg_name,
+                          tmp, theme_changed);
+                      settings_save();
+                      //apply_new_setting(sc->setting[i]);
+                      tmp += strlen(tmp) + 1;
+                    }
+                    // TODO need to identify if any of the settings produced
+                    // theme_changed = true so apply_new_setting calls apply_skins())
+                    apply_new_setting(sc->setting[0]);
                     break;
                 }
                 case SHORTCUT_SETTING:
                 {
-                    do_setting_screen(sc->setting,
-                        sc->name[0] ? sc->name : P2STR(ID2P(sc->setting->lang_id)),NULL);
-                    apply_new_setting(sc->setting);
+                    do_setting_screen(sc->setting[0],
+                        sc->name[0] ? sc->name : P2STR(ID2P(sc->setting[0]->lang_id)),NULL);
+                    apply_new_setting(sc->setting[0]);
                     break;
                 }
                 case SHORTCUT_DEBUGITEM:

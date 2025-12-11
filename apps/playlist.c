@@ -4077,6 +4077,11 @@ out:
     playlist_write_unlock(&current_playlist);
     dc_thread_start(&current_playlist, true);
 
+    bool theme_changed;
+    DEBUGF("Reset scope to all\n");
+    string_to_cfg("scope", "all", &theme_changed);
+    (void)theme_changed;
+
     return result;
 }
 
@@ -4166,7 +4171,8 @@ int playlist_sort(struct playlist_info* playlist, bool start_current)
 void playlist_start(int start_index, unsigned long elapsed,
                     unsigned long offset)
 {
-    DEBUGF("PLAYLIST START!!!!!!!\n");
+    DEBUGF("PLAYLIST START!!!!!!! start_index=%d elapsed=%ld offset=%ld\n",
+              start_index, elapsed, offset);
     struct playlist_info* playlist = &current_playlist;
 
     playlist_write_lock(playlist);

@@ -3182,7 +3182,11 @@ bool scope_tag_eq(struct filename_tags *src, struct filename_tags *dst){
       //DEBUGF("Check artist %s vs. artist %s == %d\n", src->artist, dst->artist, _ret_ret);
       return _ret_ret;
     case SCOPE_ALBUM:
-      _ret_ret = src->album_len == dst->album_len && memcmp(src->album, dst->album, src->album_len) == 0;
+      _ret_ret = src->album_len == dst->album_len &&
+                memcmp(src->album, dst->album, src->album_len) == 0 &&
+                src->artist_len == dst->artist_len &&
+                memcmp(src->artist, dst->artist, src->artist_len) == 0;
+
       //DEBUGF("Check album %s vs. album %s == %d\n", src->album, dst->album, _ret_ret);
       return _ret_ret;
     case SCOPE_YEAR:

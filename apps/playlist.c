@@ -3326,7 +3326,7 @@ void scope_progress(int cur, int end){
   splash_progress(cur, end, _msgbuf);
 }
 
-int playlist_set_scope(struct playlist_info *playlist)
+int playlist_set_scope(struct playlist_info *playlist, bool interactive)
 {
   int scope = global_settings.scope;
   char pathbuf[MAX_PATH];
@@ -3343,7 +3343,7 @@ int playlist_set_scope(struct playlist_info *playlist)
   cpu_boost(true);
 
   bool disable_shuffle = false;
-  if (scope != SCOPE_ALL && global_settings.playlist_shuffle){
+  if (scope != SCOPE_ALL && global_settings.playlist_shuffle && interactive){
     disable_shuffle = yesno_pop("Disable shuffle?");
   }
 
@@ -3393,7 +3393,8 @@ int playlist_set_scope(struct playlist_info *playlist)
           //struct tagcache_seeklist_entry *scope_seek;
           char scope_track_buffer[TAG_MAXLEN];
           memset(&scope_matched_indexes, 0, MAX_SCOPE_MATCHED_INDEXES*sizeof(bool));
-          yesno_pop("tagcache usable+ram.\n");
+          if (interactive)
+            yesno_pop("tagcache usable+ram.\n");
 
           scope_id3 = audio_current_track();
 
@@ -3473,15 +3474,15 @@ int playlist_set_scope(struct playlist_info *playlist)
 
       }else{ /* tagcache_is_usable() && tagcache_is_in_ram() */
 #endif
-        if (!tagcache_is_usable()){
-          yesno_pop("Not using tagcache (not usable) :-(\n");
-        }else if (!tagcache_is_in_ram()){
-          yesno_pop("Not using tagcache (not in ram) :-(\n");
-        }else if (!global_settings.scope_uses_tagdb){
-          yesno_pop("Not using tagcache (!scope_uses_tagdb) :-(\n");
-        }else{
-          yesno_pop("Not using tagcache (not sure why) :-(\n");
-        }
+        //if (!tagcache_is_usable()){
+        //  yesno_pop("Not using tagcache (not usable) :-(\n");
+        //}else if (!tagcache_is_in_ram()){
+        //  yesno_pop("Not using tagcache (not in ram) :-(\n");
+        //}else if (!global_settings.scope_uses_tagdb){
+        //  yesno_pop("Not using tagcache (!scope_uses_tagdb) :-(\n");
+        //}else{
+        //  yesno_pop("Not using tagcache (not sure why) :-(\n");
+        //}
 
         struct filename_tags iter_tags;
 
@@ -4182,6 +4183,7 @@ void playlist_start(int start_index, unsigned long elapsed,
 
 
     if (global_settings.scope_uses_tagdb){
+      // FIXME SLOOOOOOOOOOOOOOOOOOOOOW
       struct tagcache_search tcs;
       char pathbuf[MAX_PATH];
       DEBUGF("PLAYLIST->AMOUNT %d\n", playlist->amount);
@@ -4191,6 +4193,9 @@ void playlist_start(int start_index, unsigned long elapsed,
         tagcache_find_index(&tcs, (char*)pathbuf);
         playlist_tagcache_index_map[i] = tcs.idx_id;
       }
+    }
+    if(global_settings.scope != SCOPE_ALL){
+      playlist_set_scope(&current_playlist, false);
     }
 }
 

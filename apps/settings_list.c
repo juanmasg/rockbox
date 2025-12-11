@@ -793,7 +793,7 @@ static void scope_callback(int scope)
     if ((audio_status() & AUDIO_STATUS_PLAY) == AUDIO_STATUS_PLAY)
     {
       replaygain_update();
-      playlist_set_scope(playlist);
+      playlist_set_scope(playlist, true);
     }
     (void)scope;
   }

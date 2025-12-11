@@ -428,6 +428,8 @@ static bool playlist_viewer_init(struct playlist_viewer * viewer,
                                  const char* filename, bool reload,
                                  int *most_recent_selection)
 {
+    DEBUGF("playlist_viewer_init(filename=%s, reload=%d\n",
+            filename, reload);
     char *buffer, *index_buffer = NULL;
     size_t buffer_size, index_buffer_size = 0;
     bool is_playing = audio_status() & AUDIO_STATUS_PLAY; /* playing or paused */
@@ -445,6 +447,7 @@ static bool playlist_viewer_init(struct playlist_viewer * viewer,
     if (!filename && !is_playing)
     {
         /* Try to restore the list from control file */
+        DEBUGF("TRY PLAYLIST RESUME\n");
         if (playlist_resume() == -1)
         {
             /* Nothing to view, exit */

@@ -3179,15 +3179,15 @@ bool scope_tag_eq(struct filename_tags *src, struct filename_tags *dst){
         //    src->artist, src->album, src->year, dst->artist, dst->album, dst->year);
         //yesno_pop(bf);
       _ret_ret = src->artist_len == dst->artist_len && memcmp(src->artist, dst->artist, src->artist_len) == 0;
-      DEBUGF("Check artist %s vs. artist %s == %d\n", src->artist, dst->artist, _ret_ret);
+      //DEBUGF("Check artist %s vs. artist %s == %d\n", src->artist, dst->artist, _ret_ret);
       return _ret_ret;
     case SCOPE_ALBUM:
       _ret_ret = src->album_len == dst->album_len && memcmp(src->album, dst->album, src->album_len) == 0;
-      DEBUGF("Check album %s vs. album %s == %d\n", src->album, dst->album, _ret_ret);
+      //DEBUGF("Check album %s vs. album %s == %d\n", src->album, dst->album, _ret_ret);
       return _ret_ret;
     case SCOPE_YEAR:
       _ret_ret = memcmp(src->year, dst->year, src->year_len) == 0;
-      DEBUGF("Check year %s vs. year %s == %d\n", src->year, dst->year, _ret_ret);
+      //DEBUGF("Check year %s vs. year %s == %d\n", src->year, dst->year, _ret_ret);
       return _ret_ret;
     case SCOPE_DECADE:
       return src->decade_i == dst->decade_i;
@@ -3291,7 +3291,7 @@ void parse_filepath(char *filename, struct filename_tags *tags){
 
       // Skip to beginning of album name.
       last_dir += 7;
-      DEBUGF("LAST_DIR IS NOW %s\n", last_dir);
+      //DEBUGF("LAST_DIR IS NOW %s\n", last_dir);
       break;
     }
     i++;

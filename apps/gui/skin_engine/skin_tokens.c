@@ -1184,11 +1184,19 @@ const char *get_token_value(struct gui_wps *gwps,
             goto gtv_ret_numeric_tag_info;
 
         case SKIN_TOKEN_BASS:
+#ifdef AUDIOHW_HAVE_BASS_CUTOFF
             snprintf(buf, buf_size, "%d.%d", global_settings.bass, global_settings.bass_cutoff);
+#else
+            snprintf(buf, buf_size, "%d", global_settings.bass);
+#endif
             return buf;
 
         case SKIN_TOKEN_TREBLE:
+#ifdef AUDIOHW_HAVE_TREBLE_CUTOFF
             snprintf(buf, buf_size, "%d.%d", global_settings.treble, global_settings.treble_cutoff);
+#else
+            snprintf(buf, buf_size, "%d", global_settings.treble);
+#endif
             return buf;
 
         case SKIN_TOKEN_VOLUME:

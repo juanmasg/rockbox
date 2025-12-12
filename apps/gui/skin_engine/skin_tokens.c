@@ -1183,6 +1183,14 @@ const char *get_token_value(struct gui_wps *gwps,
             numeric_buf = buf;
             goto gtv_ret_numeric_tag_info;
 
+        case SKIN_TOKEN_BASS:
+            snprintf(buf, buf_size, "%d.%d", global_settings.bass, global_settings.bass_cutoff);
+            return buf;
+
+        case SKIN_TOKEN_TREBLE:
+            snprintf(buf, buf_size, "%d.%d", global_settings.treble, global_settings.treble_cutoff);
+            return buf;
+
         case SKIN_TOKEN_VOLUME:
             format_sound_value_ex(buf, buf_size, SOUND_VOLUME,
                                   global_status.volume, true);

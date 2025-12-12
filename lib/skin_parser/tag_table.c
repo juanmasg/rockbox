@@ -168,6 +168,8 @@ static const struct tag_info legal_tags[] =
     TAG(SKIN_TOKEN_PLAYLIST_SHUFFLE,      "ps", "", SKIN_REFRESH_DYNAMIC),
     TAG(SKIN_TOKEN_SINGLE_MODE,           "pg", "", SKIN_REFRESH_DYNAMIC),
     TAG(SKIN_TOKEN_SCOPE,                 "pw", "", SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_BASS,                  "pB", "", SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_TREBLE,                "pT", "", SKIN_REFRESH_DYNAMIC),
 
     TAG(SKIN_TOKEN_DATABASE_PLAYCOUNT,    "rp", "", SKIN_REFRESH_DYNAMIC),
     TAG(SKIN_TOKEN_DATABASE_RATING,       "rr", "", SKIN_REFRESH_DYNAMIC),

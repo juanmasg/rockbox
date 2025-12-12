@@ -249,6 +249,10 @@ enum skin_token_type {
     SKIN_TOKEN_MAIN_HOLD,
     SKIN_TOKEN_REMOTE_HOLD,
 
+    /* bass/treble */
+    SKIN_TOKEN_BASS,
+    SKIN_TOKEN_TREBLE,
+
     /* Quickscreen */
     SKIN_TOKEN_TOP_QUICKSETTING_NAME,
     SKIN_TOKEN_TOP_QUICKSETTING_VALUE,

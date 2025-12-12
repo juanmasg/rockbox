@@ -919,8 +919,6 @@ int do_shortcut_menu(void *ignored)
                       //apply_new_setting(sc->setting[i]);
                       tmp += strlen(tmp) + 1;
                     }
-                    // TODO need to identify if any of the settings produced
-                    // theme_changed = true so apply_new_setting calls apply_skins())
                     for(int i=0; i<sc->setting_count; i++){
                       if ((sc->setting[i]->flags & (F_THEMESETTING|F_NEEDAPPLY)) == (F_THEMESETTING|F_NEEDAPPLY)){
                         apply_new_setting(sc->setting[i]);

@@ -743,6 +743,11 @@ static int shortcut_menu_get_action(int action, struct gui_synclist *lists)
         return ACTION_STD_CANCEL;
     }
 
+    // TODO: Do this properly. This is for returning to WPS when pressing play/pause from quickscreen
+    if (action == ACTION_UNKNOWN){
+        return ACTION_STD_CANCEL;
+    }
+
     return action;
 }
 

@@ -278,7 +278,7 @@ static void shortcuts_ata_idle_callback(void)
             break;
         type = type_strings[sc->type];
 
-        fdprintf(fd, SHORTCUTS_HDR "\ntype: %s\ndata: ", type);
+        fdprintf(fd, SHORTCUTS_HDR "\ntype: %s%s", type, sc->type == SHORTCUT_SETTING_APPLY ? "" : "\ndata: ");
 
         if (sc->type == SHORTCUT_TIME)
         {
@@ -295,7 +295,9 @@ static void shortcuts_ata_idle_callback(void)
         }
         else if (sc->type == SHORTCUT_SETTING_APPLY)
         {
-            fdprintf(fd, "%s: %s", sc->setting[0]->cfg_name, sc->u.path);
+            for (int i=0; i<sc->setting_count; i++){
+              fdprintf(fd, "\ndata: %s: %s", sc->setting[i]->cfg_name, sc->u.path);
+            }
         }
         else if (sc->type == SHORTCUT_SETTING)
         {

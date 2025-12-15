@@ -544,15 +544,12 @@ static const char * shortcut_menu_get_name(int selected_item, void * data,
     const char *ret = sc->u.path;
 
     if (sc->type == SHORTCUT_SETTING && sc->name[0] == '\0'){
-        char bool_value[4];
-        ///// FIXME ////
-        if ((sc->setting[0]->flags & F_T_MASK) == F_T_BOOL){
-         cfg_to_string(sc->setting[0], (char*)&bool_value, 4);
-         snprintf(buffer, buffer_len, "%s (%s)",
-          P2STR(ID2P(sc->setting[0]->lang_id)), bool_value);
-          return buffer;
-        }
-        return P2STR(ID2P(sc->setting[0]->lang_id));
+        char cur_value[16];
+        cfg_to_string(sc->setting[0], (char*)&cur_value, 16);
+        snprintf(buffer, buffer_len, "%s (%s)",
+         P2STR(ID2P(sc->setting[0]->lang_id)), cur_value);
+        return buffer;
+        //return P2STR(ID2P(sc->setting[0]->lang_id));
 
     }else if (sc->type == SHORTCUT_SETTING_APPLY && sc->name[0] == '\0')
     {

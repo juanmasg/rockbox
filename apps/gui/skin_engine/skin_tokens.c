@@ -1199,6 +1199,13 @@ const char *get_token_value(struct gui_wps *gwps,
 #endif
             return buf;
 
+        case SKIN_TOKEN_EQ:
+            if (global_settings.eq_enabled)
+              return "q";
+            else
+              return NULL;
+            break;
+
         case SKIN_TOKEN_VOLUME:
             format_sound_value_ex(buf, buf_size, SOUND_VOLUME,
                                   global_status.volume, true);

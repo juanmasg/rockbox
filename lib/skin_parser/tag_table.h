@@ -253,6 +253,8 @@ enum skin_token_type {
     SKIN_TOKEN_BASS,
     SKIN_TOKEN_TREBLE,
 
+    SKIN_TOKEN_EQ,
+
     /* Quickscreen */
     SKIN_TOKEN_TOP_QUICKSETTING_NAME,
     SKIN_TOKEN_TOP_QUICKSETTING_VALUE,

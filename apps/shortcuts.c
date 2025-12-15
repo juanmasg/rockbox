@@ -49,6 +49,7 @@
 #include "talk.h"
 #include "yesno.h"
 #include "tagcache.h"
+#include "menus/exported_menus.h"
 
 #define MAX_SHORTCUT_NAME 64
 #define SHORTCUTS_HDR "[shortcut]"
@@ -76,6 +77,7 @@ struct shortcut {
     int8_t icon;
     char name[MAX_SHORTCUT_NAME];
     char group[MAX_SHORTCUT_NAME];
+    char context[MAX_SHORTCUT_NAME];
     char talk_clip[MAX_PATH];
     const struct settings_list *setting[MAX_SETTINGS_PER_SC];
     int setting_count;
@@ -379,7 +381,7 @@ static int readline_cb(int n, char *buf, void *parameters)
     else if (sc && settings_parseline(buf, &name, &value))
     {
         static const char * const nm_options[] = {"type", "name", "data",
-                                                  "icon", "talkclip", "group", NULL};
+                                                  "icon", "talkclip", "group", "context", NULL};
         int nm_op = string_option(name, nm_options, false);
 
         if (nm_op == 0) /*type*/
@@ -490,6 +492,10 @@ static int readline_cb(int n, char *buf, void *parameters)
             //MAKE_MENU(shortcut_group, ID2P(LANG_GROUPING), NULL, Icon_NOICON, 
             //            &shortcut_group_item);
         
+        }
+        else if (nm_op == 6) /*context*/
+        {
+          strmemccpy(sc->context, value, MAX_SHORTCUT_NAME);
         }
     }
     return 0;
@@ -702,12 +708,42 @@ static int shortcut_menu_speak_item(int selected_item, void * data)
     return 0;
 }
 
+static void apply_new_setting(const struct settings_list *setting)
+{
+    settings_apply(false);
+    if ((setting->flags & (F_THEMESETTING|F_NEEDAPPLY)) == (F_THEMESETTING|F_NEEDAPPLY))
+    {
+            settings_apply_skins();
+    }
+    if (setting->setting == &global_settings.sleeptimer_duration && get_sleep_timer())
+    {
+        set_sleeptimer_duration(global_settings.sleeptimer_duration);
+    }
+}
+
 static int shortcut_menu_get_action(int action, struct gui_synclist *lists)
 {
     (void)lists;
+    struct shortcut* sc;
+    DEBUGF("shortcut menu action action=%d\n", action);
     if (action == ACTION_STD_CONTEXT)
     {
         int selection = gui_synclist_get_sel_pos(lists);
+
+        DEBUGF("shortcut menu action context action=%d selection=%d\n", action, selection);
+
+        sc = get_shortcut(selection, NULL);
+        if (strlen(sc->context) > 0){
+          do_menu(&playback_settings, NULL, NULL, false);
+          return ACTION_STD_CANCEL;
+        }
+
+        if (sc->type == SHORTCUT_SETTING_APPLY){
+          do_setting_screen(sc->setting[0],
+              sc->name[0] ? sc->name : P2STR(ID2P(sc->setting[0]->lang_id)),NULL);
+          apply_new_setting(sc->setting[0]);
+          return ACTION_STD_CANCEL;
+        }
 
         if (confirm_delete_yesno("") != YESNO_YES)
         {
@@ -744,9 +780,9 @@ static int shortcut_menu_get_action(int action, struct gui_synclist *lists)
     }
 
     // TODO: Do this properly. This is for returning to WPS when pressing play/pause from quickscreen
-    if (action == ACTION_UNKNOWN){
-        return ACTION_STD_CANCEL;
-    }
+    //if (action == ACTION_UNKNOWN){
+    //    return ACTION_STD_CANCEL;
+    //}
 
     return action;
 }
@@ -784,19 +820,6 @@ static enum themable_icons shortcut_menu_get_icon(int selected_item, void * data
             return type_icons[sc->type];
     }
     return sc->icon;
-}
-
-static void apply_new_setting(const struct settings_list *setting)
-{
-    settings_apply(false);
-    if ((setting->flags & (F_THEMESETTING|F_NEEDAPPLY)) == (F_THEMESETTING|F_NEEDAPPLY))
-    {
-            settings_apply_skins();
-    }
-    if (setting->setting == &global_settings.sleeptimer_duration && get_sleep_timer())
-    {
-        set_sleeptimer_duration(global_settings.sleeptimer_duration);
-    }
 }
 
 int do_shortcut_menu(void *ignored)
@@ -919,16 +942,20 @@ int do_shortcut_menu(void *ignored)
 
                       DEBUGF("APPLY %s -> %s (%d)\n", sc->setting[i]->cfg_name,
                           tmp, theme_changed);
-                      settings_save();
                       flags |= sc->setting[i]->flags;
-                      //apply_new_setting(sc->setting[i]);
+                      apply_new_setting(sc->setting[i]);
                       tmp += strlen(tmp) + 1;
                     }
+                    settings_save();
+                    bool applied = false;
                     for(int i=0; i<sc->setting_count; i++){
                       if ((sc->setting[i]->flags & (F_THEMESETTING|F_NEEDAPPLY)) == (F_THEMESETTING|F_NEEDAPPLY)){
                         apply_new_setting(sc->setting[i]);
                         break;
                       }
+                    }
+                    if (!applied){
+                      settings_apply(false);
                     }
                     break;
                 }

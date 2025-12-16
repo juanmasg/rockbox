@@ -252,6 +252,8 @@ enum skin_token_type {
     /* bass/treble */
     SKIN_TOKEN_BASS,
     SKIN_TOKEN_TREBLE,
+    SKIN_TOKEN_BASS_CUTOFF,
+    SKIN_TOKEN_TREBLE_CUTOFF,
 
     SKIN_TOKEN_EQ,
 

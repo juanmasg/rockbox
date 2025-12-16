@@ -1184,20 +1184,35 @@ const char *get_token_value(struct gui_wps *gwps,
             goto gtv_ret_numeric_tag_info;
 
         case SKIN_TOKEN_BASS:
-#ifdef AUDIOHW_HAVE_BASS_CUTOFF
-            snprintf(buf, buf_size, "%d.%d", global_settings.bass, global_settings.bass_cutoff);
-#else
-            snprintf(buf, buf_size, "%d", global_settings.bass);
-#endif
-            return buf;
-
+            itoa_buf(buf, buf_size, global_settings.bass);
+            numeric_ret = global_settings.bass;
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         case SKIN_TOKEN_TREBLE:
-#ifdef AUDIOHW_HAVE_TREBLE_CUTOFF
-            snprintf(buf, buf_size, "%d.%d", global_settings.treble, global_settings.treble_cutoff);
+            itoa_buf(buf, buf_size, global_settings.treble);
+            numeric_ret = global_settings.bass;
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+
+        case SKIN_TOKEN_BASS_CUTOFF:
+            itoa_buf(buf, buf_size, global_settings.bass_cutoff);
+#ifdef AUDIOHW_HAVE_BASS_CUTOFF
+            numeric_ret = global_settings.bass_cutoff;
 #else
-            snprintf(buf, buf_size, "%d", global_settings.treble);
+            numeric_ret = 0;
 #endif
-            return buf;
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+
+        case SKIN_TOKEN_TREBLE_CUTOFF:
+            itoa_buf(buf, buf_size, global_settings.treble_cutoff);
+#ifdef AUDIOHW_HAVE_TREBLE_CUTOFF
+            numeric_ret = global_settings.treble_cutoff;
+#else
+            numeric_ret = 0;
+#endif
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
 
         case SKIN_TOKEN_EQ:
             if (global_settings.eq_enabled)

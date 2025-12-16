@@ -229,6 +229,7 @@ static bool verify_shortcut(struct shortcut* sc)
         case SHORTCUT_SETTING:
             return true; //sc->setting != NULL; FIXME
         case SHORTCUT_GROUP:
+            DEBUGF("group!");
             return sc->name[0] != '\0';
         case SHORTCUT_FUNCTION:
             return sc->name[0] != '\0';
@@ -279,6 +280,13 @@ static void shortcuts_ata_idle_callback(void)
         type = type_strings[sc->type];
 
         fdprintf(fd, SHORTCUTS_HDR "\ntype: %s%s", type, sc->type == SHORTCUT_SETTING_APPLY ? "" : "\ndata: ");
+
+        if (sc->group){
+          fdprintf(fd, "\ngroup: %s", sc->group);
+        }
+        if (sc->context){
+          fdprintf(fd, "\ncontext: %s", sc->context);
+        }
 
         if (sc->type == SHORTCUT_TIME)
         {
@@ -799,6 +807,7 @@ static enum themable_icons shortcut_menu_get_icon(int selected_item, void * data
         [SHORTCUT_REBOOT] = Icon_System_menu,
         [SHORTCUT_TIME] = Icon_Menu_functioncall,
         [SHORTCUT_FILE] = Icon_NOICON,
+        [SHORTCUT_GROUP] = Icon_Submenu,
     };
 
     (void)data;

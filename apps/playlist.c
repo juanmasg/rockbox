@@ -3346,10 +3346,13 @@ void scope_progress(int cur, int end){
   splash_progress(cur, end, _msgbuf);
 }
 
+#ifdef HAVE_DIRCACHE
 int dircache_playlist_index_map[MAX_SCOPE_MATCHED_INDEXES];
+#endif
 
 bool scope_dircache_apply(struct playlist_info* playlist)
 {
+#ifdef HAVE_DIRCACHE
   static struct tagcache_search tcs;
   static struct tagcache_search_clause clause;
   static struct mp3entry *id3;
@@ -3452,6 +3455,11 @@ bool scope_dircache_apply(struct playlist_info* playlist)
   //snprintf(_msgbuf, 255, "Scope set. Tagcache match %d In-scope %d, Out-of-scope %d", tagcache_search_count, ok_count, ko_count);
   //splash(HZ*2, _msgbuf);
 
+#else // HAVE_DIRCACHE
+    (void)playlist;
+    (void)scope_apply_pending;
+
+#endif // HAVE_DIRCACHE
   return true;
 }
 
@@ -3462,6 +3470,8 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
 
   struct filename_tags ref_tags;
   struct str_and_len ref_dir, iter_dir;
+
+  scope_matched_count = 0;
 
   if (interactive){
     // FIXME this is to avoid issues when called for the first time from
@@ -3489,6 +3499,7 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
       for (int i=0; i<playlist->amount; i++){
         playlist->indices[i] &= ~PLAYLIST_SKIPPED;
       }
+      scope_matched_count = playlist->amount;
       //splash(HZ/2, "Scope set to \"all\"");
       break;
     case SCOPE_DIRECTORY:
@@ -3508,6 +3519,7 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
               playlist->indices[i] |= PLAYLIST_SKIPPED;
         }else{
           playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+          scope_matched_count++;
         }
       }
       //splash(HZ/2, "Scope set to \"directory\"");
@@ -3546,6 +3558,7 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
           parse_filepath((char*)&pathbuf, &iter_tags);
           if (scope_tag_eq(&ref_tags, &iter_tags)){
             playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+            scope_matched_count++;
           }else{
             playlist->indices[i] |= PLAYLIST_SKIPPED;
           }
@@ -4263,9 +4276,9 @@ void playlist_start(int start_index, unsigned long elapsed,
     audio_play(elapsed, offset);
     audio_resume();
 
-    //if(global_settings.scope != SCOPE_ALL){
-    //  playlist_set_scope(&current_playlist, false);
-    //}
+    if(global_settings.scope != SCOPE_ALL && !global_settings.scope_uses_tagdb){
+      playlist_set_scope(&current_playlist, false);
+    }
 }
 
 void playlist_sync(struct playlist_info* playlist)

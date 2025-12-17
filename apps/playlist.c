@@ -3355,6 +3355,8 @@ bool scope_dircache_apply(struct playlist_info* playlist)
 #ifdef HAVE_DIRCACHE
   static struct tagcache_search tcs;
   static struct tagcache_search_clause clause;
+  static struct tagcache_search_clause clause2;
+  bool clause2_add = false;
   static struct mp3entry *id3;
   static char tag_value[TAG_MAXLEN];
   struct dircache_fileref *dcfrefs = core_get_data_pinned(playlist->dcfrefs_handle);
@@ -3375,6 +3377,12 @@ bool scope_dircache_apply(struct playlist_info* playlist)
   clause.numeric = false;
   clause.numeric_data = 0;
 
+  if (!tagcache_search(&tcs, tag_filename)){
+    yesno_pop("Failed to initialize tagcache search");
+    core_put_data_pinned(dcfrefs);
+    return false;
+  } 
+
   switch(global_settings.scope){
     case SCOPE_ARTIST:
       clause.tag = tag_virt_canonicalartist;
@@ -3390,20 +3398,46 @@ bool scope_dircache_apply(struct playlist_info* playlist)
       clause.numeric_data = id3->year;
       break;
     case SCOPE_YEARS:
+      clause.type = clause_gteq;
+      clause.tag = tag_year;
+      clause.numeric = true;
+      clause.numeric_data = id3->year-3;
+
+      clause2.source = 1;
+      clause2.type = clause_lteq;
+      clause2.tag = tag_year;
+      clause2.numeric=true;
+      clause2.numeric_data = id3->year+3;
+      clause2_add = true;
+
     case SCOPE_DECADE:
+
+      clause.type = clause_gteq;
+      clause.tag = tag_year;
+      clause.numeric = true;
+      clause.numeric_data = (id3->year / 10) * 10;
+
+      clause2.source = 1;
+      clause2.type = clause_lt;
+      clause2.tag = tag_year;
+      clause2.numeric=true;
+      clause2.numeric_data = ((id3->year / 10) + 1) * 10;
+      clause2_add = true;
+
     case SCOPE_DURATION:
       break;
   }
 
-  if (!tagcache_search(&tcs, tag_filename)){
-    yesno_pop("Failed to initialize tagcache search");
-    core_put_data_pinned(dcfrefs);
-    return false;
-  } 
-
   if (!tagcache_search_add_clause(&tcs, &clause)){
     snprintf(_msgbuf, 255, "Couldnt add clause");
     yesno_pop(_msgbuf);
+  }
+
+  if (clause2_add){
+    if (!tagcache_search_add_clause(&tcs, &clause2)){
+      snprintf(_msgbuf, 255, "Couldnt add clause2");
+      yesno_pop(_msgbuf);
+    }
   }
 
   //splash_progress(0, tcs.entry_count, "Getting matching tracks from search...");

@@ -2004,21 +2004,22 @@ const struct settings_list settings[] = {
     CHOICE_SETTING(0, browser_default, LANG_DEFAULT_BROWSER, 0,
                       "default browser",
 #ifdef HAVE_TAGCACHE
-                      "files,database,playlists",
+                      "files,database,playlists,shortcuts",
 #else
-                      "files,playlists",
+                      "files,playlists,shortcuts",
 #endif
                       NULL,
 #ifdef HAVE_TAGCACHE
-                      3
+                      4
 #else
-                      2
+                      3
 #endif
                       ,ID2P(LANG_DIR_BROWSER),
 #ifdef HAVE_TAGCACHE
                       ID2P(LANG_TAGCACHE),
 #endif
-                      ID2P(LANG_PLAYLISTS)),
+                      ID2P(LANG_PLAYLISTS),
+                      ID2P(LANG_SHORTCUTS)),
 
 #ifdef HAVE_BACKLIGHT
     CHOICE_SETTING(0, backlight_on_button_hold,

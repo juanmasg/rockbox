@@ -938,6 +938,8 @@ static int browser_default(void)
 #endif
         case BROWSER_DEFAULT_PL_CAT:
             return GO_TO_PLAYLISTS_SCREEN;
+        case BROWSER_DEFAULT_SHORTCUTMENU:
+            return GO_TO_SHORTCUTMENU;
         case BROWSER_DEFAULT_FILES:
         default:
             return GO_TO_FILEBROWSER;

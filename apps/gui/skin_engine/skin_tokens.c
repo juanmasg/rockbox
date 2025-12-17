@@ -1177,11 +1177,24 @@ const char *get_token_value(struct gui_wps *gwps,
             numeric_buf = buf;
             goto gtv_ret_numeric_tag_info;
 
-        case SKIN_TOKEN_SCOPE:
+        case SKIN_TOKEN_SCOPE_MODE:
             itoa_buf(buf, buf_size, global_settings.scope);
             numeric_ret = global_settings.scope + 1;
             numeric_buf = buf;
             goto gtv_ret_numeric_tag_info;
+
+        case SKIN_TOKEN_PLAYLIST_SCOPE_COUNT:
+            numeric_ret = playlist_get_scope_count();
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+
+        case SKIN_TOKEN_PLAYLIST_DC_READY:
+            if ( playlist_get_dc_ready() )
+              return "d";
+            else
+              return NULL;
+            break;
 
         case SKIN_TOKEN_BASS:
             itoa_buf(buf, buf_size, global_settings.bass);

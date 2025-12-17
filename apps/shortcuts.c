@@ -44,6 +44,7 @@
 #include "pathfuncs.h"
 #include "filetypes.h"
 #include "shortcuts.h"
+#include "playlist_viewer.h"
 #include "onplay.h"
 #include "screens.h"
 #include "talk.h"
@@ -897,6 +898,9 @@ int do_shortcut_menu(void *ignored)
                       onplay(id3->path, FILE_ATTR_AUDIO, CONTEXT_WPS, false, ONPLAY_NO_CUSTOMACTION);
                       /* Go to WPS as if we called it from WPS */
                       done = GO_TO_WPS;
+                    }else if (strcmp(sc->name, "Current Playlist") == 0){
+                      playlist_viewer_ex(NULL, NULL);
+
                     }else if (strcmp(sc->name, "Album Artist") == 0 ||
                               strcmp(sc->name, "Artist") == 0 ||
                               strcmp(sc->name, "Album") == 0 ||

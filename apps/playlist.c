@@ -186,6 +186,15 @@ static struct playlist_info on_disk_playlist;
 static int scope_apply_pending;
 char _msgbuf[256];
 
+bool playlist_dc_ready = false;
+bool playlist_get_dc_ready(void){
+  return playlist_dc_ready;
+}
+int scope_matched_count = 0;
+int playlist_get_scope_count(void){
+  return scope_matched_count;
+}
+
 
 /* REPEAT_ONE support function from playback.c */
 extern bool audio_pending_track_skip_is_manual(void);
@@ -451,18 +460,18 @@ static int update_control_unlocked(struct playlist_info* playlist,
         result = fdprintf(fd, "F:%u:%u\n", i1, i2);
         break;
     case PLAYLIST_COMMAND_SKIPPED:
-        //for (int i=0; i<playlist->amount; i++){
-        //  if ((playlist->indices[i] & PLAYLIST_SKIPPED) == PLAYLIST_SKIPPED){
-        //    if (!hdr_done){
-        //      fdprintf(fd, "K:%d", i);
-        //      hdr_done = true;
-        //    }
-        //    else
-        //      fdprintf(fd, ",%d", i);
-        //  }
-        //}
-        //if (hdr_done)
-        //  fdprintf(fd, "\n");
+        for (int i=0; i<playlist->amount; i++){
+          if ((playlist->indices[i] & PLAYLIST_SKIPPED) == PLAYLIST_SKIPPED){
+            if (!hdr_done){
+              fdprintf(fd, "K:%d", i);
+              hdr_done = true;
+            }
+            else
+              fdprintf(fd, ",%d", i);
+          }
+        }
+        if (hdr_done)
+          fdprintf(fd, "\n");
 
         break;
     default:
@@ -1895,6 +1904,8 @@ static void dc_thread_playlist(void)
                     yield();
                 }
 
+                core_put_data_pinned(dcfrefs);
+
                 /* If we indexed the whole playlist without being interrupted
                  * then there are no dirty references; go to sleep. */
                 if (index == playlist->amount)
@@ -1906,10 +1917,9 @@ static void dc_thread_playlist(void)
                       snprintf(_msgbuf, 255, "Applying scope\n");
                       playlist_set_scope(playlist, false);
                       scope_apply_pending = false;
+                      playlist_dc_ready = true;
                     }
                 }
-
-                core_put_data_pinned(dcfrefs);
                 cancel_cpu_boost();
 
                 logf("%s: %ld ticks", __func__, current_tick - scan_start_tick);
@@ -3336,16 +3346,14 @@ void scope_progress(int cur, int end){
   splash_progress(cur, end, _msgbuf);
 }
 
-bool dircache_playlist_index_map[MAX_SCOPE_MATCHED_INDEXES];
+int dircache_playlist_index_map[MAX_SCOPE_MATCHED_INDEXES];
 
 bool scope_dircache_apply(struct playlist_info* playlist)
 {
   static struct tagcache_search tcs;
   static struct tagcache_search_clause clause;
   static struct mp3entry *id3;
-  static char scope_track_buffer[TAG_MAXLEN];
-  memset(&dircache_playlist_index_map, 0, MAX_SCOPE_MATCHED_INDEXES*sizeof(bool));
-
+  static char tag_value[TAG_MAXLEN];
   struct dircache_fileref *dcfrefs = core_get_data_pinned(playlist->dcfrefs_handle);
   struct dircache_info dcinfo;
   dircache_get_info(&dcinfo);
@@ -3396,33 +3404,53 @@ bool scope_dircache_apply(struct playlist_info* playlist)
   }
 
   //splash_progress(0, tcs.entry_count, "Getting matching tracks from search...");
+  scope_matched_count = 0;
   struct dircache_fileref ref;
-  while(tagcache_get_next(&tcs, scope_track_buffer, sizeof(scope_track_buffer))){
+
+  // FIXME this is not working?
+  memset(&dircache_playlist_index_map, 0, MAX_SCOPE_MATCHED_INDEXES*sizeof(int));
+
+  while(tagcache_get_next(&tcs, tag_value, sizeof(tag_value))){
       DEBUGF("got next match idx_id %d seek %d - %s \n",
-          tcs.idx_id, tcs.result_seek, scope_track_buffer);
+          tcs.idx_id, tcs.result_seek, tag_value);
 
       // TODO: Is there any way to access dircache ref directly from the results?
-      dircache_search(DCS_CACHED_PATH | DCS_UPDATE_FILEREF, &ref, scope_track_buffer);
-      dircache_playlist_index_map[ref.dcfile.idx] = true;
+      dircache_search(DCS_CACHED_PATH | DCS_UPDATE_FILEREF, &ref, tag_value);
+      //dircache_playlist_index_map[ref.dcfile.idx] = true;
+      dircache_playlist_index_map[scope_matched_count++] = ref.dcfile.idx;
   }
 
   tagcache_search_finish(&tcs);
-  core_put_data_pinned(dcfrefs);
 
   //splash_progress(0, tcs.entry_count, "Applying scope from index map");
-  int ok_count = 0, ko_count = 0;
+  //int ok_count = 0, ko_count = 0;
+  bool matched;
   for (int i=0; i<playlist->amount; i++){
-    if (dircache_playlist_index_map[dcfrefs[i].dcfile.idx]){
-       playlist->indices[i] &= ~PLAYLIST_SKIPPED;
-       ok_count++;
-    }else{
-       playlist->indices[i] |= PLAYLIST_SKIPPED;
-       ko_count++;
+    matched = false;
+    for (int j=0; j< scope_matched_count; j++){
+      if (dircache_playlist_index_map[j] == dcfrefs[i].dcfile.idx){
+        playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+        //ok_count++;
+        matched = true;
+        break;
+      }
     }
+    if (!matched){
+      playlist->indices[i] |= PLAYLIST_SKIPPED;
+      //ko_count++;
+    }
+    //if (dircache_playlist_index_map[dcfrefs[i].dcfile.idx]){
+    //   playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+    //   ok_count++;
+    //}else{
+    //   playlist->indices[i] |= PLAYLIST_SKIPPED;
+    //   ko_count++;
+    //}
   }
+  core_put_data_pinned(dcfrefs);
 
-  snprintf(_msgbuf, 255, "Scope set. In-scope %d, Out-of-scope %d", ok_count, ko_count);
-  splash(HZ*2, _msgbuf);
+  //snprintf(_msgbuf, 255, "Scope set. Tagcache match %d In-scope %d, Out-of-scope %d", tagcache_search_count, ok_count, ko_count);
+  //splash(HZ*2, _msgbuf);
 
   return true;
 }
@@ -3434,6 +3462,13 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
 
   struct filename_tags ref_tags;
   struct str_and_len ref_dir, iter_dir;
+
+  if (interactive){
+    // FIXME this is to avoid issues when called for the first time from
+    // the dc thread
+    dc_thread_stop(playlist);
+    playlist_write_lock(playlist);
+  }
 
   get_track_filename(playlist, playlist->index, (char*)&pathbuf, MAX_PATH-1);
   get_dirname_from_path((char*)&pathbuf, &ref_dir);
@@ -3454,7 +3489,7 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
       for (int i=0; i<playlist->amount; i++){
         playlist->indices[i] &= ~PLAYLIST_SKIPPED;
       }
-      splash(HZ/2, "Scope set to \"all\"");
+      //splash(HZ/2, "Scope set to \"all\"");
       break;
     case SCOPE_DIRECTORY:
 
@@ -3475,7 +3510,7 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
           playlist->indices[i] &= ~PLAYLIST_SKIPPED;
         }
       }
-      splash(HZ/2, "Scope set to \"directory\"");
+      //splash(HZ/2, "Scope set to \"directory\"");
       break;
 
     case SCOPE_ARTIST:
@@ -3545,7 +3580,12 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
     audio_flush_and_reload_tracks();
   }
 
-  update_control_unlocked(playlist, PLAYLIST_COMMAND_SKIPPED, 0, 0, NULL, NULL, NULL);
+  if(interactive){
+    playlist_write_unlock(playlist);
+    dc_thread_start(playlist, false);
+  }
+
+  //update_control_unlocked(playlist, PLAYLIST_COMMAND_SKIPPED, 0, 0, NULL, NULL, NULL);
 
   return 0;
 }

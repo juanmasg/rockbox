@@ -130,7 +130,7 @@
 #endif
 
 /* default load buffer size (should be at least 1 KiB) */
-#define PLAYLIST_LOAD_BUFLEN    (32*1024)
+#define PLAYLIST_LOAD_BUFLEN    (64*1024)
 
 /*
  * Minimum supported version and current version of the control file.
@@ -183,7 +183,6 @@
 static struct playlist_info current_playlist;
 static struct playlist_info on_disk_playlist;
 
-static int scope_apply_pending;
 char _msgbuf[256];
 
 #ifdef HAVE_DIRCACHE
@@ -432,8 +431,9 @@ static int update_control_unlocked(struct playlist_info* playlist,
                                    const char* s1, const char* s2, int *seekpos)
 {
     int fd = playlist->control_fd;
+    //int scope_fd;
     int result;
-    bool hdr_done = false;
+    //bool hdr_done = false;
 
     lseek(fd, 0, SEEK_END);
 
@@ -467,21 +467,26 @@ static int update_control_unlocked(struct playlist_info* playlist,
     case PLAYLIST_COMMAND_FLAGS:
         result = fdprintf(fd, "F:%u:%u\n", i1, i2);
         break;
-    case PLAYLIST_COMMAND_SKIPPED:
-        for (int i=0; i<playlist->amount; i++){
-          if ((playlist->indices[i] & PLAYLIST_SKIPPED) == PLAYLIST_SKIPPED){
-            if (!hdr_done){
-              fdprintf(fd, "K:%d", i);
-              hdr_done = true;
-            }
-            else
-              fdprintf(fd, ",%d", i);
-          }
-        }
-        if (hdr_done)
-          fdprintf(fd, "\n");
+    //case PLAYLIST_COMMAND_SKIPPED:
+    //    scope_fd = create_scope_control_unlocked();
+    //    for (int i=0; i<playlist->amount; i++){
+    //      if ((playlist->indices[i] & PLAYLIST_SKIPPED) == PLAYLIST_SKIPPED){
+    //        if (!hdr_done){
+    //          fdprintf(scope_fd, "K:%d", i);
+    //          hdr_done = true;
+    //        }
+    //        else
+    //          fdprintf(scope_fd, ",%d", i);
+    //      }
+    //    }
+    //    if (hdr_done)
+    //      fdprintf(scope_fd, "\n");
+    //    else
+    //      fdprintf(scope_fd, "K:\n");
 
-        break;
+    //    pl_close_fd(&scope_fd);
+
+    //    break;
     default:
         return -1;
     }
@@ -802,7 +807,7 @@ static int add_indices_to_playlist(struct playlist_info* playlist,
                     }
 
                     /* Store a new entry */
-                    DEBUGF("Add indice %d %d+%d=%d\n", playlist->amount, i, count, i+count);
+                    //DEBUGF("Add indice %d %d+%d=%d\n", playlist->amount, i, count, i+count);
                     playlist->indices[ playlist->amount ] = i+count;
                     dc_init_filerefs(playlist, playlist->amount, 1);
                     playlist->amount++;
@@ -1924,12 +1929,11 @@ static void dc_thread_playlist(void)
                     is_dirty = false;
                     sleep_time = TIMEOUT_BLOCK;
                     logf("%s: scan complete", __func__);
-                    if (scope_apply_pending){
-                      snprintf(_msgbuf, 255, "Applying scope\n");
-                      playlist_set_scope(playlist, false);
-                      scope_apply_pending = false;
-                      playlist_dc_ready = true;
-                    }
+                    //if (scope_apply_pending){
+                    //  playlist_set_scope(playlist, false);
+                    //  scope_apply_pending = false;
+                    playlist_dc_ready = true;
+                    //}
                 }
                 cancel_cpu_boost();
 
@@ -1954,10 +1958,17 @@ static void dc_thread_playlist(void)
 static int alloc_tempbuf(size_t* buflen)
 {
     /* request a reasonable size first */
-    int handle = core_alloc_ex(PLAYLIST_LOAD_BUFLEN, &buflib_ops_locked);
+    //int handle = core_alloc_ex(PLAYLIST_LOAD_BUFLEN, &buflib_ops_locked);
+
+    /* make sure there's enough buffer to read the long lines produced
+     * by PLAYLIST_COMMAND_SCOPE (5 bytes per file in playlist) */
+    int alloc_n = global_settings.max_files_in_playlist * 5 > PLAYLIST_LOAD_BUFLEN ? \
+                     global_settings.max_files_in_playlist * 5 : PLAYLIST_LOAD_BUFLEN;
+    int handle = core_alloc_ex(alloc_n, &buflib_ops_locked);
     if (handle > 0)
     {
-        *buflen = PLAYLIST_LOAD_BUFLEN;
+        //*buflen = PLAYLIST_LOAD_BUFLEN;
+        *buflen = alloc_n;
         return handle;
     }
 
@@ -2038,7 +2049,7 @@ void playlist_init(void)
     queue_enable_queue_send(&playlist_queue,
                             &playlist_queue_sender_list, playlist_thread_id);
 
-    scope_apply_pending = true;
+    //scope_apply_pending = true;
     dc_thread_start(&current_playlist, false);
 #endif /* HAVE_DIRCACHE */
 }
@@ -3207,6 +3218,88 @@ struct filename_tags{
   int decade_i;
 };
 
+/*
+ * create cache file for playlist scope
+ */
+bool save_scope_control_data(struct playlist_info* playlist){
+  DEBUGF("save_scope_control_data\n");
+  int fd = open(PLAYLIST_CONTROL_FILE".scope",
+                                    O_CREAT|O_RDWR|O_TRUNC, 0666);
+  bool hdr_done = false;
+  for (int i=0; i<playlist->amount; i++){
+    if ((playlist->indices[i] & PLAYLIST_SKIPPED) == PLAYLIST_SKIPPED){
+      if (!hdr_done){
+        fdprintf(fd, "%d", i);
+        hdr_done = true;
+      }
+      else
+        fdprintf(fd, ",%d", i);
+    }
+  }
+  fdprintf(fd, "\n");
+  pl_close_fd(&fd);
+  return true;
+}
+
+bool load_scope_control_data(struct playlist_info* playlist){
+  int fd;
+  char *buffer;
+  size_t buflen;
+  int handle;
+  int nread = 0;
+  int file_size = 0;
+  char *tok, *save;
+  int tok_i;
+
+  handle = alloc_tempbuf(&buflen);
+  if (handle < 0)
+  {
+      splashf(HZ * 2, "%s(): OOM", __func__);
+      return false;
+  }
+
+  buffer = core_get_data(handle);
+  STORAGE_ALIGN_BUFFER(buffer, buflen);
+  buflen = ALIGN_DOWN(buflen, 512);
+
+  fd = open(PLAYLIST_CONTROL_FILE".scope", O_RDONLY);
+  if(fd < 0){
+    return false;
+  }
+
+  file_size = filesize(fd);
+  if (file_size <= 0){
+    /* nothing to read */
+    return true;
+  }
+
+  while (nread < file_size){
+    DEBUGF("nread %d now read %d", nread, file_size-nread);
+    nread += read(fd, buffer+nread, file_size-nread);
+  }
+  DEBUGF("ALL READ %d!\n", nread);
+
+  tok = strtok_r(buffer, ",", &save);
+  scope_matched_count = playlist->amount;
+
+  // Apply all unavailable
+  int parsed_len = 0;
+  while (tok != NULL && parsed_len < file_size){
+    tok_i = atoi(tok);
+    //DEBUGF("Set skip %s %d\n", tok, tok_i);
+    playlist->indices[tok_i] |= PLAYLIST_SKIPPED;
+    scope_matched_count--;
+    tok = strtok_r(NULL, ",\n", &save);
+    parsed_len += strlen(tok) + 1; 
+    //DEBUGF("PARSED LEN %d file_size %d nread %d\n",parsed_len, file_size, nread);
+  }
+
+  DEBUGF("Loaded scope control data. matched_count %d", scope_matched_count);
+
+  pl_close_fd(&fd);
+  return true;
+}
+
 bool scope_tag_eq(struct filename_tags *src, struct filename_tags *dst){
   //static char bf[MAX_PATH];
   bool _ret_ret;
@@ -3483,7 +3576,6 @@ bool scope_dircache_apply(struct playlist_info* playlist)
 
 #else // HAVE_DIRCACHE
     (void)playlist;
-    (void)scope_apply_pending;
 
 #endif // HAVE_DIRCACHE
   return true;
@@ -3624,6 +3716,7 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
     dc_thread_start(playlist, false);
   }
 
+  save_scope_control_data(playlist);
   //update_control_unlocked(playlist, PLAYLIST_COMMAND_SKIPPED, 0, 0, NULL, NULL, NULL);
 
   return 0;
@@ -3677,6 +3770,7 @@ static enum playlist_command pl_cmds_run(char cmd)
  */
 int playlist_resume(void)
 {
+    DEBUGF("playlist_resume()\n");
     char *buffer;
     size_t buflen;
     size_t readsize;
@@ -3708,6 +3802,8 @@ int playlist_resume(void)
         splashf(HZ * 2, "%s(): OOM", __func__);
         goto out;
     }
+
+    DEBUGF("BUFLEN %ld\n", buflen);
 
     /* align buffer for faster load times */
     buffer = core_get_data(handle);
@@ -3761,6 +3857,8 @@ int playlist_resume(void)
         splash_progress_set_delay(HZ / 2); /* wait 1/2 sec before progress */
         bool useraborted = false;
         bool queue = false;
+
+        //DEBUGF("current_command %d\n", current_command);
 
         for(count=0; count<nread && !exit_loop; count++,p++)
         {
@@ -3973,30 +4071,32 @@ int playlist_resume(void)
                         playlist->flags = (playlist->flags & ~clearf) | setf;
                         break;
                     }
-                    case PLAYLIST_COMMAND_SKIPPED:
-                    {
-                      /* strp[0]=comma separated list of skipped indices */
-                      if (!strp[0]){
-                        result = -20;
-                        exit_loop = true;
-                        break;
-                      }
-                      char *tok, *save;
-                      int tok_i;
-                      int i = 0;
-                      tok = strtok_r(strp[0], ",", &save);
-                      while (tok != NULL){
-                        i++;
-                        tok_i = atoi(tok);
-                        playlist->indices[tok_i] |= PLAYLIST_SKIPPED;
-                        tok = strtok_r(NULL, ",", &save);
-                        if (i % 10 == 0){
-                          snprintf(_msgbuf, 255, "SKIPPED Working cur %d\n", i);
-                          yesno_pop(_msgbuf);
-                        }
-                      }
-                      break;
-                    }
+                    //case PLAYLIST_COMMAND_SKIPPED:
+                    //{
+                    //  /* strp[0]=comma separated list of skipped indices */
+                    //  if (!strp[0]){
+                    //    result = -20;
+                    //    exit_loop = true;
+                    //    break;
+                    //  }
+                    //  char *tok, *save;
+                    //  int tok_i;
+                    //  tok = strtok_r(strp[0], ",", &save);
+                    //  // Make all available
+                    //  for (int i=0; i<playlist->amount; i++){
+                    //    playlist->indices[i] &= ~PLAYLIST_SKIPPED;
+                    //  }
+                    //  scope_matched_count = playlist->amount;
+
+                    //  // Apply all unavailable
+                    //  while (tok != NULL){
+                    //    tok_i = atoi(tok);
+                    //    playlist->indices[tok_i] |= PLAYLIST_SKIPPED;
+                    //    scope_matched_count--;
+                    //    tok = strtok_r(NULL, ",", &save);
+                    //  }
+                    //  break;
+                    //}
                     case PLAYLIST_COMMAND_COMMENT:
                     default:
                         break;
@@ -4079,13 +4179,14 @@ int playlist_resume(void)
         total_read += count;
 
         nread = read(playlist->control_fd, buffer, readsize);
+        //DEBUGF("nread() %d\n", nread);
 
         /* Terminate on EOF */
         if(nread <= 0)
         {
             break;
         }
-    }
+    } /* while(1) */
 
     if (global_status.resume_index != -1)
         playlist->index = global_status.resume_index;
@@ -4194,6 +4295,7 @@ out:
     bool theme_changed;
     DEBUGF("Reset scope to all\n");
     string_to_cfg("scope", "all", &theme_changed);
+    save_scope_control_data(&current_playlist);
     (void)theme_changed;
 
     return result;
@@ -4295,6 +4397,10 @@ void playlist_start(int start_index, unsigned long elapsed,
     playlist->index = start_index;
     playlist->started = true;
 
+    if(global_settings.scope != SCOPE_ALL){
+      load_scope_control_data(playlist);
+    }
+
     sync_control_unlocked(playlist);
 
     playlist_write_unlock(playlist);
@@ -4302,9 +4408,6 @@ void playlist_start(int start_index, unsigned long elapsed,
     audio_play(elapsed, offset);
     audio_resume();
 
-    if(global_settings.scope != SCOPE_ALL && !global_settings.scope_uses_tagdb){
-      playlist_set_scope(&current_playlist, false);
-    }
 }
 
 void playlist_sync(struct playlist_info* playlist)

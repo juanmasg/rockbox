@@ -2263,6 +2263,20 @@
   </voice>
 </phrase>
 <phrase>
+  id: LANG_DB_PLAY_FROM_CURRENT
+  desc: in settings_menu.
+  user: core
+  <source>
+    *: "Database play from current playlist"
+  </source>
+  <dest>
+    *: "Database play from current playlist"
+  </dest>
+  <voice>
+    *: "Database play from current playlist"
+  </voice>
+</phrase>
+<phrase>
   id: LANG_TAGCACHE_EXPORT
   desc: in tag cache settings
   user: core

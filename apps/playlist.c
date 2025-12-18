@@ -4383,6 +4383,30 @@ int playlist_sort(struct playlist_info* playlist, bool start_current)
     return result;
 }
 
+bool playlist_start_filename(struct playlist_info* playlist, char *filename){
+  // Will work for now. Not sure if there's a quick way to resolve the index from the filename
+  size_t filename_len = strlen(filename);
+  char pathbuf[MAX_PATH];
+  char *tmpfspath;
+  if (playlist == NULL){
+    playlist = &current_playlist;
+  }
+  DEBUGF("playlist_start_filename(%s) playlist->amount %d\n", filename, playlist->amount);
+  for (int i=0; i<playlist->amount; i++){
+    get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
+    tmpfspath = strchr(pathbuf+1, '/');
+    //DEBUGF("comparing \"%s\" <-> \"%s\" -- strchr %s\n", filename, pathbuf, x);
+    //DEBUGF("%ld <-> %ld --- memcmp()=%d\n", filename_len, strlen(pathbuf),
+    //                            memcmp(filename, pathbuf, filename_len));
+    if (strlen(tmpfspath) == filename_len && memcmp(filename, tmpfspath, filename_len) == 0){
+        DEBUGF("FOUND!!!!!!!!!!!!!!\n");
+        playlist_start(i, 0, 0);
+        return true;
+    }
+  }
+  return false;
+}
+
 /* start playing current playlist at specified index/offset */
 void playlist_start(int start_index, unsigned long elapsed,
                     unsigned long offset)

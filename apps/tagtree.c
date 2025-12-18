@@ -2746,6 +2746,32 @@ static int tagtree_play_folder(struct tree_context* c)
     DEBUGF("tagtree_play_folder(currdir %s dirlevel %d selected_item %d b.title %s b.root %s b.selected %s buf %s)\n",
         c->currdir, c->dirlevel, c->selected_item, c->browse->title, c->browse->root, c->browse->selected, c->browse->buf);
 
+
+    char buf[MAX_PATH];
+    struct tagcache_search tcs;
+
+    if (global_settings.db_play_from_current){
+      /* play from current playlist if file in current playlist */
+      /* TODO: Make this optional/configurable */
+        if (!tagcache_search(&tcs, tag_filename))
+        {
+            splash(HZ, ID2P(LANG_TAGCACHE_BUSY));
+            cpu_boost(false);
+            return false;
+        } /* NOTE: you need to close this search before returning */
+
+        if (!tagcache_retrieve(&tcs, tagtree_get_entry(c, c->selected_item)->extraseek, tcs.type, buf, sizeof buf)){
+          DEBUGF("tagcache_retrieve error trying to get selected_item %d !\n", c->selected_item);
+        }
+
+        tagcache_search_finish(&tcs);
+
+        if (playlist_start_filename(NULL, buf)){
+          /* Track found in current playlist and started playing it */
+          return 0;
+        }
+    }
+
     if (playlist_create(NULL, NULL) < 0)
     {
         logf("Failed creating playlist\n");

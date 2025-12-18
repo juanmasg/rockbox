@@ -1238,12 +1238,16 @@ enum playlist_viewer_result playlist_viewer_ex(const char* filename,
             }
             case ACTION_STD_OK:
             {
+
+                DEBUGF("ACTION STD OK\n");
                 struct playlist_entry * current_track =
                             playlist_buffer_get_track(&viewer.buffer,
                                                       viewer.selected_track);
                 int ret_val, start_index = current_track->index;
                 if (viewer.moving_track >= 0)
                 {
+
+                    DEBUGF("call playlist_move()!!!\n");
                     /* Move track */
                     ret_val = playlist_move(viewer.playlist,
                                             viewer.moving_playlist_index,
@@ -1267,6 +1271,7 @@ enum playlist_viewer_result playlist_viewer_ex(const char* filename,
                 }
                 else if (!viewer.playlist)
                 {
+                    DEBUGF("!viewer.playlist -> playlist_start(%d, 0, 0)\n", current_track->index);
                     /* play new track */
                     playlist_start(current_track->index, 0, 0);
                     update_playlist(false);

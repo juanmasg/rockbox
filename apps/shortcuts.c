@@ -747,6 +747,13 @@ static int shortcut_menu_get_action(int action, struct gui_synclist *lists)
           return ACTION_STD_CANCEL;
         }
 
+        if (sc->type == SHORTCUT_SETTING){
+          do_setting_screen(sc->setting[0],
+              sc->name[0] ? sc->name : P2STR(ID2P(sc->setting[0]->lang_id)),NULL);
+          apply_new_setting(sc->setting[0]);
+          return ACTION_STD_CANCEL;
+        }
+
         if (sc->type == SHORTCUT_SETTING_APPLY){
           do_setting_screen(sc->setting[0],
               sc->name[0] ? sc->name : P2STR(ID2P(sc->setting[0]->lang_id)),NULL);

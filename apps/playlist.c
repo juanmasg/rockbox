@@ -186,6 +186,13 @@ static struct playlist_info on_disk_playlist;
 static int scope_apply_pending;
 char _msgbuf[256];
 
+#ifdef HAVE_DIRCACHE
+#define MAX_SCOPE_MATCHED_INDEXES 20000
+//int dircache_playlist_index_map[MAX_SCOPE_MATCHED_INDEXES];
+int dircache_ref_to_index_handle;
+int *dircache_ref_to_index;
+#endif
+
 bool playlist_dc_ready = false;
 bool playlist_get_dc_ready(void){
   return playlist_dc_ready;
@@ -212,6 +219,7 @@ static void dc_init_filerefs(struct playlist_info *playlist,
         return;
 
     struct dircache_fileref *dcfrefs = core_get_data(playlist->dcfrefs_handle);
+    dircache_ref_to_index = core_get_data(dircache_ref_to_index_handle);
     int end = start + count;
 
     for (int i = start; i < end; i++)
@@ -1900,6 +1908,8 @@ static void dc_thread_playlist(void)
                     dircache_search(DCS_CACHED_PATH | DCS_UPDATE_FILEREF,
                                     &dcfrefs[index], tmp);
 
+                    dircache_ref_to_index[dcfrefs[index].dcfile.idx] = index;
+
                     /* And be on background so user doesn't notice any delays. */
                     yield();
                 }
@@ -2012,6 +2022,10 @@ void playlist_init(void)
 #ifdef HAVE_DIRCACHE
     playlist->dcfrefs_handle = core_alloc(
         playlist->max_playlist_size * sizeof(struct dircache_fileref));
+
+    dircache_ref_to_index_handle = core_alloc(
+        playlist->max_playlist_size * sizeof(int));
+
     dc_init_filerefs(playlist, 0, playlist->max_playlist_size);
 
     unsigned int playlist_thread_id =
@@ -3179,8 +3193,6 @@ int playlist_remove_all_tracks(struct playlist_info *playlist)
 #define SCOPE_THRES_DURATION 30
 #define SCOPE_THRES_YEARS 2
 
-#define MAX_SCOPE_MATCHED_INDEXES 20000
-
 struct filename_tags{
   char artist[MAX_SCOPE_ARTIST_LEN];
   char year[MAX_SCOPE_YEAR_LEN];
@@ -3346,10 +3358,6 @@ void scope_progress(int cur, int end){
   splash_progress(cur, end, _msgbuf);
 }
 
-#ifdef HAVE_DIRCACHE
-int dircache_playlist_index_map[MAX_SCOPE_MATCHED_INDEXES];
-#endif
-
 bool scope_dircache_apply(struct playlist_info* playlist)
 {
 #ifdef HAVE_DIRCACHE
@@ -3359,6 +3367,7 @@ bool scope_dircache_apply(struct playlist_info* playlist)
   bool clause2_add = false;
   static struct mp3entry *id3;
   static char tag_value[TAG_MAXLEN];
+
   struct dircache_fileref *dcfrefs = core_get_data_pinned(playlist->dcfrefs_handle);
   struct dircache_info dcinfo;
   dircache_get_info(&dcinfo);
@@ -3377,7 +3386,8 @@ bool scope_dircache_apply(struct playlist_info* playlist)
   clause.numeric = false;
   clause.numeric_data = 0;
 
-  if (!tagcache_search(&tcs, tag_filename)){
+  /* any tag is ok, we only want the dc_idx returned by the search */
+  if (!tagcache_search(&tcs, tag_year)){
     yesno_pop("Failed to initialize tagcache search");
     core_put_data_pinned(dcfrefs);
     return false;
@@ -3409,6 +3419,7 @@ bool scope_dircache_apply(struct playlist_info* playlist)
       clause2.numeric=true;
       clause2.numeric_data = id3->year+3;
       clause2_add = true;
+      break;
 
     case SCOPE_DECADE:
 
@@ -3423,6 +3434,7 @@ bool scope_dircache_apply(struct playlist_info* playlist)
       clause2.numeric=true;
       clause2.numeric_data = ((id3->year / 10) + 1) * 10;
       clause2_add = true;
+      break;
 
     case SCOPE_DURATION:
       break;
@@ -3440,54 +3452,31 @@ bool scope_dircache_apply(struct playlist_info* playlist)
     }
   }
 
-  //splash_progress(0, tcs.entry_count, "Getting matching tracks from search...");
   scope_matched_count = 0;
-  struct dircache_fileref ref;
+  //struct dircache_fileref ref;
 
-  // FIXME this is not working?
-  memset(&dircache_playlist_index_map, 0, MAX_SCOPE_MATCHED_INDEXES*sizeof(int));
-
+  for (int i=0; i<playlist->amount; i++){
+    playlist->indices[i] |= PLAYLIST_SKIPPED;
+  }
+  int playlist_index;
   while(tagcache_get_next(&tcs, tag_value, sizeof(tag_value))){
       DEBUGF("got next match idx_id %d seek %d - %s \n",
           tcs.idx_id, tcs.result_seek, tag_value);
 
-      // TODO: Is there any way to access dircache ref directly from the results?
-      dircache_search(DCS_CACHED_PATH | DCS_UPDATE_FILEREF, &ref, tag_value);
-      //dircache_playlist_index_map[ref.dcfile.idx] = true;
-      dircache_playlist_index_map[scope_matched_count++] = ref.dcfile.idx;
+      //snprintf(_msgbuf, 255, "DCIDX %d", tcs.dc_idx);
+      //yesno_pop(_msgbuf);
+      //break;
+
+      //dircache_search(DCS_CACHED_PATH | DCS_UPDATE_FILEREF, &ref, tag_value);
+      //playlist_index = dircache_ref_to_index[ref.dcfile.idx];
+      playlist_index = dircache_ref_to_index[tcs.dc_idx];
+      playlist->indices[playlist_index] &= ~PLAYLIST_SKIPPED;
+      scope_matched_count++;
   }
 
   tagcache_search_finish(&tcs);
 
-  //splash_progress(0, tcs.entry_count, "Applying scope from index map");
-  //int ok_count = 0, ko_count = 0;
-  bool matched;
-  for (int i=0; i<playlist->amount; i++){
-    matched = false;
-    for (int j=0; j< scope_matched_count; j++){
-      if (dircache_playlist_index_map[j] == dcfrefs[i].dcfile.idx){
-        playlist->indices[i] &= ~PLAYLIST_SKIPPED;
-        //ok_count++;
-        matched = true;
-        break;
-      }
-    }
-    if (!matched){
-      playlist->indices[i] |= PLAYLIST_SKIPPED;
-      //ko_count++;
-    }
-    //if (dircache_playlist_index_map[dcfrefs[i].dcfile.idx]){
-    //   playlist->indices[i] &= ~PLAYLIST_SKIPPED;
-    //   ok_count++;
-    //}else{
-    //   playlist->indices[i] |= PLAYLIST_SKIPPED;
-    //   ko_count++;
-    //}
-  }
   core_put_data_pinned(dcfrefs);
-
-  //snprintf(_msgbuf, 255, "Scope set. Tagcache match %d In-scope %d, Out-of-scope %d", tagcache_search_count, ok_count, ko_count);
-  //splash(HZ*2, _msgbuf);
 
 #else // HAVE_DIRCACHE
     (void)playlist;
@@ -3523,9 +3512,9 @@ int playlist_set_scope(struct playlist_info *playlist, bool interactive)
   cpu_boost(true);
 
   bool disable_shuffle = false;
-  if (scope != SCOPE_ALL && global_settings.playlist_shuffle && interactive){
-    disable_shuffle = yesno_pop("Disable shuffle?");
-  }
+  //if (scope != SCOPE_ALL && global_settings.playlist_shuffle && interactive){
+  //  disable_shuffle = yesno_pop("Disable shuffle?");
+  //}
 
   switch(scope)
   {

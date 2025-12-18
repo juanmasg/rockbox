@@ -156,6 +156,9 @@ struct tagcache_search {
     int result_len;      /* Length of the result including \0 */
     int32_t result_seek; /* Current position in the tag data. */
     int32_t idx_id;      /* Entry number in the master index. */
+#ifdef HAVE_DIRCACHE
+    int dc_idx;          /* dircache index */
+#endif
 };
 
 #ifdef __PCTOOL__

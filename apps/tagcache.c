@@ -1928,6 +1928,9 @@ static bool get_next(struct tagcache_search *tcs, bool is_numeric, char *buf, lo
 #endif
         tcs->position = seeklist->seek;
         tcs->idx_id = seeklist->idx_id;
+#ifdef HAVE_DIRCACHE
+        tcs->dc_idx = tcrc_dcfrefs[tcs->idx_id].dcfile.idx;
+#endif
         tcs->list_position++;
     }
     else
@@ -2037,22 +2040,6 @@ static bool get_next(struct tagcache_search *tcs, bool is_numeric, char *buf, lo
 bool tagcache_get_next(struct tagcache_search *tcs, char *buf, long size)
 {
 
-    int ii;
-    //DEBUGF("tagcache.c tagcache_get_next\n");
-    //DEBUGF("clause count %d\n", tcs->clause_count);
-    if (tcs->clause_count > 0 ){
-      for (ii=0; ii<tcs->clause_count; ii++){
-        //if (tcs->clause[ii]){
-        //  DEBUGF("clause[%d]{tag=%d, type=%d, numeric=%d, source=%d, numeric_data=%ld, str=%s}\n", ii, 
-        //  tcs->clause[ii]->tag, tcs->clause[ii]->type, tcs->clause[ii]->numeric,
-        //  tcs->clause[ii]->source, tcs->clause[ii]->numeric_data,
-        //  tcs->clause[ii]->str ? tcs->clause[ii]->str : "<empty string>");
-        //}else{
-        //  DEBUGF("clause is NULL!\n");
-        //}
-      
-      }
-    }
     if (tcs->valid && tagcache_is_usable())
     {
         bool is_numeric = TAGCACHE_IS_NUMERIC(tcs->type);

@@ -35,6 +35,7 @@
 #include "settings.h"
 #include "settings_list.h"
 #include "string-extra.h"
+#include "option_select.h"
 #include "lang.h"
 #include "menu.h"
 #include "misc.h"
@@ -973,9 +974,10 @@ int do_shortcut_menu(void *ignored)
                 }
                 case SHORTCUT_SETTING:
                 {
-                    do_setting_screen(sc->setting[0],
-                        sc->name[0] ? sc->name : P2STR(ID2P(sc->setting[0]->lang_id)),NULL);
-                    apply_new_setting(sc->setting[0]);
+                    //do_setting_screen(sc->setting[0],
+                    //    sc->name[0] ? sc->name : P2STR(ID2P(sc->setting[0]->lang_id)),NULL);
+                    option_select_next_val(sc->setting[0], false, true);
+                    //apply_new_setting(sc->setting[0]);
                     break;
                 }
                 case SHORTCUT_DEBUGITEM:

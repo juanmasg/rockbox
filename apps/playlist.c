@@ -747,6 +747,7 @@ static void display_playlist_count(int count, const unsigned char *fmt,
 static int add_indices_to_playlist(struct playlist_info* playlist,
                                    char* buffer, size_t buflen)
 {
+    DEBUGF("add_indices_to_playlist()\n");
     ssize_t nread;
     unsigned int i, count = 0;
     bool store_index;
@@ -2155,12 +2156,14 @@ struct playlist_info* playlist_load(const char* dir, const char* file,
  */
 int playlist_create(const char *dir, const char *file)
 {
+    DEBUGF("playlist_create()\n");
     struct playlist_info* playlist = &current_playlist;
     int status = 0;
 
     dc_thread_stop(playlist);
     playlist_write_lock(playlist);
 
+    DEBUGF("call new_playlist_unlocked()\n");
     new_playlist_unlocked(playlist, dir, file);
 
     if (file)
@@ -3260,8 +3263,8 @@ void get_dirname_from_path(char *path, struct str_and_len *dir){
     int file_len = strlen(file);
     int dir_len = path_len - file_len;
 
-    DEBUGF("path %s path_len %d file_len %d dir_len %d MAX_PATH %d\n",
-            path, path_len, file_len, dir_len, MAX_PATH);
+    //DEBUGF("path %s path_len %d file_len %d dir_len %d MAX_PATH %d\n",
+    //        path, path_len, file_len, dir_len, MAX_PATH);
 
     dir_len = dir_len < MAX_PATH ? dir_len : MAX_PATH - 1;
 

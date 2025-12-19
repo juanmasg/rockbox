@@ -3241,6 +3241,8 @@ bool save_scope_control_data(struct playlist_info* playlist){
   return true;
 }
 
+bool scope_control_data_loaded = false;
+
 bool load_scope_control_data(struct playlist_info* playlist){
   int fd;
   char *buffer;
@@ -4384,33 +4386,63 @@ int playlist_sort(struct playlist_info* playlist, bool start_current)
 }
 
 bool playlist_start_filename(struct playlist_info* playlist, char *filename){
-  // Will work for now. Not sure if there's a quick way to resolve the index from the filename
-  size_t filename_len = strlen(filename);
-  char pathbuf[MAX_PATH];
-  char *tmpfspath;
   if (playlist == NULL){
     playlist = &current_playlist;
   }
-  DEBUGF("playlist_start_filename(%s) playlist->amount %d\n", filename, playlist->amount);
-  for (int i=0; i<playlist->amount; i++){
-    get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
-    tmpfspath = strchr(pathbuf+1, '/');
-    //DEBUGF("comparing \"%s\" <-> \"%s\" -- strchr %s\n", filename, pathbuf, x);
-    //DEBUGF("%ld <-> %ld --- memcmp()=%d\n", filename_len, strlen(pathbuf),
-    //                            memcmp(filename, pathbuf, filename_len));
-    if (strlen(tmpfspath) == filename_len && memcmp(filename, tmpfspath, filename_len) == 0){
-        DEBUGF("FOUND!!!!!!!!!!!!!!\n");
-        playlist_start(i, 0, 0);
-        return true;
-    }
+
+  struct dircache_fileref fileref;
+
+  dircache_search(DCS_CACHED_PATH | DCS_UPDATE_FILEREF, &fileref, filename);
+
+  //DEBUGF("playlist_start_filename(%s) playlist->amount %d\n", filename, playlist->amount);
+  //snprintf(_msgbuf, 255, "Fileref %d for %s", fileref.dcfile.idx, filename);
+  //yesno_pop(_msgbuf);
+  int playlist_index = dircache_ref_to_index[fileref.dcfile.idx];
+  //snprintf(_msgbuf, 255, "playlist_index %d", playlist_index);
+  //yesno_pop(_msgbuf);
+
+  if (playlist->indices[playlist_index] & PLAYLIST_SKIPPED){
+    yesno_pop("File is out of scope");
+    return false;
   }
-  return false;
+  playlist_start(playlist_index, 0, 0);
+  yesno_pop("DONE!");
+  return true;
+
+  //size_t filename_len = strlen(filename);
+  //char pathbuf[MAX_PATH];
+  //char *tmpfspath;
+
+  //for (int i=0; i<playlist->amount; i++){
+  //  //get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
+  //  //snprintf(_msgbuf, 255, "%s vs %s", filename, pathbuf);
+  //  //yesno_pop(_msgbuf);
+  //  //return true;
+  //  //tmpfspath = strchr(pathbuf+1, '/');
+  //  tmpfspath = pathbuf;
+  //  //DEBUGF("comparing \"%s\" <-> \"%s\" -- strchr %s\n", filename, pathbuf, x);
+  //  //DEBUGF("%ld <-> %ld --- memcmp()=%d\n", filename_len, strlen(pathbuf),
+  //  //                            memcmp(filename, pathbuf, filename_len));
+  //  if (playlist->indices[i] & PLAYLIST_SKIPPED){
+  //    continue;
+  //  }
+  //  if (strlen(tmpfspath) == filename_len && memcmp(filename, tmpfspath, filename_len) == 0){
+  //      DEBUGF("FOUND!!!!!!!!!!!!!!\n");
+  //      playlist_start(i, 0, 0);
+  //      return true;
+  //  }
+  //}
+  //splash(2*HZ, "File not available in playlist");
+  //return false;
 }
 
 /* start playing current playlist at specified index/offset */
 void playlist_start(int start_index, unsigned long elapsed,
                     unsigned long offset)
 {
+
+    //yesno_pop("PLAYLIST START");
+
     DEBUGF("PLAYLIST START!!!!!!! start_index=%d elapsed=%ld offset=%ld\n",
 
               start_index, elapsed, offset);
@@ -4421,8 +4453,10 @@ void playlist_start(int start_index, unsigned long elapsed,
     playlist->index = start_index;
     playlist->started = true;
 
-    if(global_settings.scope != SCOPE_ALL){
-      load_scope_control_data(playlist);
+    if(global_settings.scope != SCOPE_ALL && !scope_control_data_loaded){
+      if (load_scope_control_data(playlist)){
+        scope_control_data_loaded = true;
+      }
     }
 
     sync_control_unlocked(playlist);

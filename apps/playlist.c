@@ -4390,50 +4390,55 @@ bool playlist_start_filename(struct playlist_info* playlist, char *filename){
     playlist = &current_playlist;
   }
 
+  int playlist_index = -1;
+
+#ifdef HAVE_DIRCACHE
   struct dircache_fileref fileref;
 
   dircache_search(DCS_CACHED_PATH | DCS_UPDATE_FILEREF, &fileref, filename);
 
-  //DEBUGF("playlist_start_filename(%s) playlist->amount %d\n", filename, playlist->amount);
-  //snprintf(_msgbuf, 255, "Fileref %d for %s", fileref.dcfile.idx, filename);
-  //yesno_pop(_msgbuf);
-  int playlist_index = dircache_ref_to_index[fileref.dcfile.idx];
-  //snprintf(_msgbuf, 255, "playlist_index %d", playlist_index);
-  //yesno_pop(_msgbuf);
+  playlist_index = dircache_ref_to_index[fileref.dcfile.idx];
+
+#else
+  size_t filename_len = strlen(filename);
+  char pathbuf[MAX_PATH];
+  char *tmpfspath;
+
+  for (int i=0; i<playlist->amount; i++){
+    //get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
+    //snprintf(_msgbuf, 255, "%s vs %s", filename, pathbuf);
+    //yesno_pop(_msgbuf);
+    //return true;
+    //tmpfspath = strchr(pathbuf+1, '/');
+    tmpfspath = pathbuf;
+    //DEBUGF("comparing \"%s\" <-> \"%s\" -- strchr %s\n", filename, pathbuf, x);
+    //DEBUGF("%ld <-> %ld --- memcmp()=%d\n", filename_len, strlen(pathbuf),
+    //                            memcmp(filename, pathbuf, filename_len));
+    if (playlist->indices[i] & PLAYLIST_SKIPPED){
+      continue;
+    }
+    if (strlen(tmpfspath) == filename_len && memcmp(filename, tmpfspath, filename_len) == 0){
+        DEBUGF("FOUND!!!!!!!!!!!!!!\n");
+        playlist_index = i;
+        break;
+    }
+  }
+#endif
+
+  if (playlist_index == -1){
+    splash(2*HZ, "File not available in playlist");
+    return false;
+  }
 
   if (playlist->indices[playlist_index] & PLAYLIST_SKIPPED){
     yesno_pop("File is out of scope");
     return false;
   }
+
   playlist_start(playlist_index, 0, 0);
   yesno_pop("DONE!");
   return true;
 
-  //size_t filename_len = strlen(filename);
-  //char pathbuf[MAX_PATH];
-  //char *tmpfspath;
-
-  //for (int i=0; i<playlist->amount; i++){
-  //  //get_track_filename(playlist, i, (char*)&pathbuf, MAX_PATH-1);
-  //  //snprintf(_msgbuf, 255, "%s vs %s", filename, pathbuf);
-  //  //yesno_pop(_msgbuf);
-  //  //return true;
-  //  //tmpfspath = strchr(pathbuf+1, '/');
-  //  tmpfspath = pathbuf;
-  //  //DEBUGF("comparing \"%s\" <-> \"%s\" -- strchr %s\n", filename, pathbuf, x);
-  //  //DEBUGF("%ld <-> %ld --- memcmp()=%d\n", filename_len, strlen(pathbuf),
-  //  //                            memcmp(filename, pathbuf, filename_len));
-  //  if (playlist->indices[i] & PLAYLIST_SKIPPED){
-  //    continue;
-  //  }
-  //  if (strlen(tmpfspath) == filename_len && memcmp(filename, tmpfspath, filename_len) == 0){
-  //      DEBUGF("FOUND!!!!!!!!!!!!!!\n");
-  //      playlist_start(i, 0, 0);
-  //      return true;
-  //  }
-  //}
-  //splash(2*HZ, "File not available in playlist");
-  //return false;
 }
 
 /* start playing current playlist at specified index/offset */

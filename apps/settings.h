@@ -647,6 +647,7 @@ struct user_settings
     unsigned char autoresume_paths[MAX_PATHNAME+1]; /* colon-separated list */
     bool runtimedb;           /* runtime database active? */
     bool db_play_from_current; /* tagcache selections prefer current playlist */
+    bool tagnavi_hide_generic_entries; /* do not show [All tracks] [Random] entries when browsing */
     unsigned char tagcache_scan_paths[MAX_PATHNAME+1];
     unsigned char tagcache_db_path[MAX_PATHNAME+1];
 #endif /* HAVE_TAGCACHE */

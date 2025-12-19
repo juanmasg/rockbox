@@ -1775,6 +1775,8 @@ const struct settings_list settings[] = {
                   "gather runtime data", NULL),
     OFFON_SETTING(0, db_play_from_current, LANG_DB_PLAY_FROM_CURRENT, false,
                   "database play from current playlist", NULL),
+    OFFON_SETTING(0, tagnavi_hide_generic_entries, LANG_TAGNAVI_HIDE_GENERIC,
+                    false,"Hide generic entries", NULL),
     TEXT_SETTING(0, tagcache_scan_paths, "database scan paths",
                  DEFAULT_TAGCACHE_SCAN_PATHS, NULL, NULL),
     TEXT_SETTING(0, tagcache_db_path, "database path",

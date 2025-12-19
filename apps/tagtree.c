@@ -1710,7 +1710,8 @@ static int retrieve_entries(struct tree_context *c, int offset, bool init)
     tree_lock_cache(c);
     struct tagentry *dptr = core_get_data(c->cache.entries_handle);
 
-    if (tag != tag_title && tag != tag_filename)
+
+    if (tag != tag_title && tag != tag_filename && !global_settings.tagnavi_hide_generic_entries)
     {
         bool show_album_sorted = (tag == tag_album);
         int show_album_sorted_offset = (show_album_sorted ? 1 : 0);

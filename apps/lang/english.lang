@@ -2277,6 +2277,20 @@
   </voice>
 </phrase>
 <phrase>
+  id: LANG_TAGNAVI_HIDE_GENERIC
+  desc: in settings_menu.
+  user: core
+  <source>
+    *: "Hide generic entries"
+  </source>
+  <dest>
+    *: "Hide generic entries"
+  </dest>
+  <voice>
+    *: "Hide generic entries"
+  </voice>
+</phrase>
+<phrase>
   id: LANG_TAGCACHE_EXPORT
   desc: in tag cache settings
   user: core

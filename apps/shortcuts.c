@@ -574,7 +574,16 @@ static const char * shortcut_menu_get_name(int selected_item, void * data,
         return buffer;
     }
     else if (sc->type == SHORTCUT_FUNCTION){
-        snprintf(buffer, buffer_len, "F(%s)", sc->name);
+      DEBUGF("FUNCTION NAME %s %d\n", sc->name, strcmp(sc->name, "Go to <artist>"));
+        if (strcmp(sc->name, "Go to <artist>") == 0){
+            struct mp3entry *id3 = audio_current_track();
+            snprintf(buffer, buffer_len, "Go to artist: %s", id3->albumartist);
+        }else if (strcmp(sc->name, "Go to <album>") == 0){
+            struct mp3entry *id3 = audio_current_track();
+            snprintf(buffer, buffer_len, "Go to album: %s", id3->album);
+        }else{
+          snprintf(buffer, buffer_len, "F(%s)", sc->name);
+        }
         return buffer;
     }
     else if (sc->type == SHORTCUT_TIME)
